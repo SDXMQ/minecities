@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -36,14 +37,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.IntUnaryOperator;
 
 /**
  * Draws the RTS overlay into the world: terrain-hugging zone tiles with labels, the drag preview, hover and selection
  * boxes and order markers.
  * <p>
- * Surface heights are cached per column and refreshed once a second, so a screen full of zones costs a handful of
- * map lookups per frame instead of thousands of heightmap queries.
+ * Surface heights and the resulting meshes are cached and rebuilt once a second, so a frame only replays vertices
+ * instead of querying thousands of heightmap columns.
  */
 public final class RtsWorldRenderer
 {
@@ -70,6 +73,7 @@ public final class RtsWorldRenderer
     private static final int NO_HEIGHT = Integer.MIN_VALUE;
 
     private static final Long2IntOpenHashMap COLUMN_HEIGHTS = new Long2IntOpenHashMap();
+    private static final Map<BoxKey, SurfaceMesh> MESHES = new HashMap<>();
     private static int heightCacheTick = Integer.MIN_VALUE;
 
     @Nullable
@@ -105,6 +109,7 @@ public final class RtsWorldRenderer
         if (event.getRenderTick() - heightCacheTick > HEIGHT_CACHE_LIFETIME_TICKS || event.getRenderTick() < heightCacheTick)
         {
             COLUMN_HEIGHTS.clear();
+            MESHES.clear();
             heightCacheTick = event.getRenderTick();
         }
 
@@ -223,17 +228,38 @@ public final class RtsWorldRenderer
     }
 
     /**
-     * Fills the zone's footprint following the terrain; runs of equal height along Z are merged into one quad.
+     * Pre-computed geometry of a box laid over the terrain: fill quads (4 corners of x, y, z each) and outline segments
+     * (2 ends of x, y, z each). Rebuilt together with the height cache, so a frame only replays vertices.
      */
-    private static void drawSurfaceFill(
-      @NotNull final ClientLevel level,
-      @NotNull final PoseStack pose,
-      @NotNull final VertexConsumer consumer,
-      @NotNull final BoundingBox box,
-      final float r, final float g, final float b, final float a)
+    private record SurfaceMesh(float[] quads, float[] segments)
     {
-        final Matrix4f matrix = pose.last().pose();
+    }
+
+    /**
+     * Value key of a box; {@link BoundingBox} itself is mutable.
+     */
+    private record BoxKey(int minX, int minY, int minZ, int maxX, int maxY, int maxZ)
+    {
+        static BoxKey of(@NotNull final BoundingBox box)
+        {
+            return new BoxKey(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
+        }
+    }
+
+    @NotNull
+    private static SurfaceMesh meshOf(@NotNull final ClientLevel level, @NotNull final BoundingBox box)
+    {
+        return MESHES.computeIfAbsent(BoxKey.of(box), key -> buildMesh(level, box));
+    }
+
+    @NotNull
+    private static SurfaceMesh buildMesh(@NotNull final ClientLevel level, @NotNull final BoundingBox box)
+    {
+        final FloatArrayList quads = new FloatArrayList();
+        final FloatArrayList segments = new FloatArrayList();
         final int fallback = fallbackY(box);
+
+        // Fill: runs of equal height along Z become one quad.
         for (int x = box.minX(); x <= box.maxX(); x++)
         {
             int runStart = box.minZ();
@@ -244,45 +270,32 @@ public final class RtsWorldRenderer
                 if (height != runHeight)
                 {
                     final float y = runHeight + SURFACE_OFFSET;
-                    consumer.vertex(matrix, x, y, runStart).color(r, g, b, a).endVertex();
-                    consumer.vertex(matrix, x, y, z).color(r, g, b, a).endVertex();
-                    consumer.vertex(matrix, x + 1.0F, y, z).color(r, g, b, a).endVertex();
-                    consumer.vertex(matrix, x + 1.0F, y, runStart).color(r, g, b, a).endVertex();
+                    quads.addElements(quads.size(), new float[] {x, y, runStart, x, y, z, x + 1.0F, y, z, x + 1.0F, y, runStart});
                     runStart = z;
                     runHeight = height;
                 }
             }
         }
+
+        // Outline: north and south edges run along X, west and east edges along Z.
+        traceEdge(segments, box.minX(), box.maxX(), x -> surfaceY(level, x, box.minZ(), fallback), true, box.minZ());
+        traceEdge(segments, box.minX(), box.maxX(), x -> surfaceY(level, x, box.maxZ(), fallback), true, box.maxZ() + 1);
+        traceEdge(segments, box.minZ(), box.maxZ(), z -> surfaceY(level, box.minX(), z, fallback), false, box.minX());
+        traceEdge(segments, box.minZ(), box.maxZ(), z -> surfaceY(level, box.maxX(), z, fallback), false, box.maxX() + 1);
+
+        return new SurfaceMesh(quads.toFloatArray(), segments.toFloatArray());
     }
 
     /**
-     * Traces the zone border along the terrain, with vertical steps where the ground height changes.
+     * Follows one border edge column by column, adding vertical steps where the ground height changes.
      */
-    private static void drawSurfaceOutline(
-      @NotNull final ClientLevel level,
-      @NotNull final PoseStack pose,
-      @NotNull final VertexConsumer consumer,
-      @NotNull final BoundingBox box,
-      final float r, final float g, final float b, final float a)
-    {
-        final int fallback = fallbackY(box);
-        // North and south edges run along X.
-        traceEdge(pose, consumer, box.minX(), box.maxX(), x -> surfaceY(level, x, box.minZ(), fallback), true, box.minZ(), r, g, b, a);
-        traceEdge(pose, consumer, box.minX(), box.maxX(), x -> surfaceY(level, x, box.maxZ(), fallback), true, box.maxZ() + 1, r, g, b, a);
-        // West and east edges run along Z.
-        traceEdge(pose, consumer, box.minZ(), box.maxZ(), z -> surfaceY(level, box.minX(), z, fallback), false, box.minX(), r, g, b, a);
-        traceEdge(pose, consumer, box.minZ(), box.maxZ(), z -> surfaceY(level, box.maxX(), z, fallback), false, box.maxX() + 1, r, g, b, a);
-    }
-
     private static void traceEdge(
-      @NotNull final PoseStack pose,
-      @NotNull final VertexConsumer consumer,
+      @NotNull final FloatArrayList out,
       final int from,
       final int to,
       @NotNull final IntUnaryOperator heightAt,
       final boolean alongX,
-      final int fixed,
-      final float r, final float g, final float b, final float a)
+      final int fixed)
     {
         int previous = NO_HEIGHT;
         for (int i = from; i <= to; i++)
@@ -291,10 +304,44 @@ public final class RtsWorldRenderer
             final float y = height + SURFACE_OFFSET;
             if (previous != NO_HEIGHT && previous != height)
             {
-                line(pose, consumer, alongX ? i : fixed, previous + SURFACE_OFFSET, alongX ? fixed : i, alongX ? i : fixed, y, alongX ? fixed : i, r, g, b, a);
+                addSegment(out, alongX ? i : fixed, previous + SURFACE_OFFSET, alongX ? fixed : i, alongX ? i : fixed, y, alongX ? fixed : i);
             }
-            line(pose, consumer, alongX ? i : fixed, y, alongX ? fixed : i, alongX ? i + 1 : fixed, y, alongX ? fixed : i + 1, r, g, b, a);
+            addSegment(out, alongX ? i : fixed, y, alongX ? fixed : i, alongX ? i + 1 : fixed, y, alongX ? fixed : i + 1);
             previous = height;
+        }
+    }
+
+    private static void addSegment(@NotNull final FloatArrayList out, final float x1, final float y1, final float z1, final float x2, final float y2, final float z2)
+    {
+        out.addElements(out.size(), new float[] {x1, y1, z1, x2, y2, z2});
+    }
+
+    private static void drawSurfaceFill(
+      @NotNull final ClientLevel level,
+      @NotNull final PoseStack pose,
+      @NotNull final VertexConsumer consumer,
+      @NotNull final BoundingBox box,
+      final float r, final float g, final float b, final float a)
+    {
+        final Matrix4f matrix = pose.last().pose();
+        final float[] quads = meshOf(level, box).quads();
+        for (int i = 0; i < quads.length; i += 3)
+        {
+            consumer.vertex(matrix, quads[i], quads[i + 1], quads[i + 2]).color(r, g, b, a).endVertex();
+        }
+    }
+
+    private static void drawSurfaceOutline(
+      @NotNull final ClientLevel level,
+      @NotNull final PoseStack pose,
+      @NotNull final VertexConsumer consumer,
+      @NotNull final BoundingBox box,
+      final float r, final float g, final float b, final float a)
+    {
+        final float[] segments = meshOf(level, box).segments();
+        for (int i = 0; i < segments.length; i += 6)
+        {
+            line(pose, consumer, segments[i], segments[i + 1], segments[i + 2], segments[i + 3], segments[i + 4], segments[i + 5], r, g, b, a);
         }
     }
 
