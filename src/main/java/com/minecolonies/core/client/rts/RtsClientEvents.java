@@ -7,6 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
@@ -144,6 +145,18 @@ public final class RtsClientEvents
         if (RtsController.isActive() && HIDDEN_OVERLAYS.contains(overlay.id()))
         {
             event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Lifts the chat above the RTS tool bar.
+     */
+    @SubscribeEvent
+    public static void onChatPosition(@NotNull final CustomizeGuiOverlayEvent.Chat event)
+    {
+        if (RtsController.isActive())
+        {
+            event.setPosY(event.getPosY() - RtsHud.TOOLBAR_RESERVED_HEIGHT);
         }
     }
 

@@ -45,6 +45,11 @@ public final class RtsHud
     private static final int GOAL_PANEL_W   = 156;
     private static final int BOTTOM_MARGIN  = 4;
 
+    /**
+     * Height kept free above the bottom of the screen for the tool bar; the chat is lifted by this much.
+     */
+    public static final int TOOLBAR_RESERVED_HEIGHT = BUTTON_HEIGHT + BOTTOM_MARGIN + 6;
+
     private static final int COLOR_BAR        = 0xC0101418;
     private static final int COLOR_PANEL      = 0xB0101418;
     private static final int COLOR_BUTTON     = 0xC0202830;
@@ -147,7 +152,7 @@ public final class RtsHud
             renderNoColonyHint(graphics, font, width);
         }
         final int toolbarTop = renderToolbar(graphics, font, width, height);
-        renderContextPanel(mc, graphics, font, toolbarTop);
+        renderContextPanel(mc, graphics, font, width, toolbarTop);
         renderDragLabel(graphics, font, mouseX, mouseY);
 
         if (RtsController.isHelpVisible())
@@ -428,9 +433,9 @@ public final class RtsHud
     }
 
     /**
-     * Bottom-left panel describing the selection, or what is under the cursor.
+     * Bottom-right panel describing the selection, or what is under the cursor.
      */
-    private static void renderContextPanel(@NotNull final Minecraft mc, @NotNull final GuiGraphics graphics, @NotNull final Font font, final int toolbarTop)
+    private static void renderContextPanel(@NotNull final Minecraft mc, @NotNull final GuiGraphics graphics, @NotNull final Font font, final int width, final int toolbarTop)
     {
         final List<Component> lines = contextLines(mc);
         if (lines.isEmpty())
@@ -444,7 +449,8 @@ public final class RtsHud
         }
         w += 2 * PANEL_PADDING;
         final int h = lines.size() * (font.lineHeight + 1) + 2 * PANEL_PADDING - 1;
-        final int x = PANEL_PADDING;
+        // Bottom right, so it never covers the chat in the bottom left.
+        final int x = width - w - PANEL_PADDING;
         final int y = toolbarTop - h - 4;
         graphics.fill(x, y, x + w, y + h, COLOR_PANEL);
         int lineY = y + PANEL_PADDING;
