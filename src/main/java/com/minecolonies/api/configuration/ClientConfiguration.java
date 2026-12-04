@@ -16,6 +16,8 @@ public class ClientConfiguration extends AbstractConfiguration
     public final ForgeConfigSpec.BooleanValue showdyetooltips;
     public final ForgeConfigSpec.EnumValue<RtsZonePlacementMode> rtsZonePlacementMode;
     public final ForgeConfigSpec.BooleanValue rtsHybridRightClickModeB;
+    public final ForgeConfigSpec.BooleanValue rtsEdgeScroll;
+    public final ForgeConfigSpec.BooleanValue rtsShowZoneLabels;
 
     /**
      * Builds client configuration.
@@ -34,6 +36,8 @@ public class ClientConfiguration extends AbstractConfiguration
         showdyetooltips = defineBoolean(builder, "showdyetooltips", true);
         rtsZonePlacementMode = defineEnum(builder, "rtszoneplacementmode", RtsZonePlacementMode.MODE_A_AUTO_PLACE);
         rtsHybridRightClickModeB = defineBoolean(builder, "rtshybridrightclickmodeb", true);
+        rtsEdgeScroll = defineBoolean(builder, "rtsedgescroll", true);
+        rtsShowZoneLabels = defineBoolean(builder, "rtsshowzonelabels", true);
 
         swapToCategory(builder, "pathfinding");
 
