@@ -11,16 +11,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * World-persistent SavedData storing Cities-like RTS zones per dimension and colony.
+ * Per-dimension persistent store of all RTS zones. Only accessed from the server thread.
  */
 public class RtsZoneSavedData extends SavedData
 {
@@ -28,18 +26,19 @@ public class RtsZoneSavedData extends SavedData
     private static final String TAG_ZONES = "zones";
 
     private final Map<UUID, RtsZoneData> zones = new LinkedHashMap<>();
-    private long revision = 0L;
 
-    public RtsZoneSavedData()
-    {
-    }
+    /**
+     * Incremented on every change, lets caches detect stale data cheaply.
+     */
+    private long revision;
 
+    @NotNull
     public static RtsZoneSavedData get(@NotNull final ServerLevel level)
     {
-        Objects.requireNonNull(level, "ServerLevel must not be null");
         return level.getDataStorage().computeIfAbsent(RtsZoneSavedData::load, RtsZoneSavedData::new, DATA_NAME);
     }
 
+    @NotNull
     public static RtsZoneSavedData load(@NotNull final CompoundTag tag)
     {
         final RtsZoneSavedData data = new RtsZoneSavedData();
@@ -57,47 +56,67 @@ public class RtsZoneSavedData extends SavedData
     public CompoundTag save(@NotNull final CompoundTag tag)
     {
         final ListTag list = new ListTag();
-        synchronized (this)
+        for (final RtsZoneData zone : zones.values())
         {
-            for (final RtsZoneData zone : zones.values())
-            {
-                list.add(zone.toNbt());
-            }
+            list.add(zone.toNbt());
         }
         tag.put(TAG_ZONES, list);
         return tag;
     }
 
-    public synchronized List<RtsZoneData> getAllZones()
+    public long getRevision()
     {
-        return Collections.unmodifiableList(new ArrayList<>(zones.values()));
+        return revision;
     }
 
-    public synchronized List<RtsZoneData> getZones()
+    @NotNull
+    public List<RtsZoneData> getAllZones()
     {
-        return getAllZones();
+        return List.copyOf(zones.values());
     }
 
-    public synchronized List<RtsZoneData> getZonesForColony(final int colonyId)
+    @NotNull
+    public List<RtsZoneData> getZonesForColony(final int colonyId)
     {
-        if (colonyId <= 0)
-        {
-            return getAllZones();
-        }
-        return zones.values().stream()
-            .filter(z -> z.colonyId() == colonyId || z.colonyId() == 0)
-            .toList();
-    }
-
-    public synchronized Optional<RtsZoneData> getZoneAt(@Nullable final BlockPos pos)
-    {
-        if (pos == null)
-        {
-            return Optional.empty();
-        }
+        final List<RtsZoneData> result = new ArrayList<>();
         for (final RtsZoneData zone : zones.values())
         {
-            if (zone.contains(pos))
+            if (zone.colonyId() == colonyId)
+            {
+                result.add(zone);
+            }
+        }
+        return result;
+    }
+
+    public int countZonesForColony(final int colonyId)
+    {
+        int count = 0;
+        for (final RtsZoneData zone : zones.values())
+        {
+            if (zone.colonyId() == colonyId)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @NotNull
+    public Optional<RtsZoneData> getZone(@Nullable final UUID id)
+    {
+        return id == null ? Optional.empty() : Optional.ofNullable(zones.get(id));
+    }
+
+    /**
+     * Finds the zone whose footprint contains the column of the given position.
+     */
+    @NotNull
+    public Optional<RtsZoneData> getZoneAt(@Nullable final BlockPos pos)
+    {
+        for (final RtsZoneData zone : zones.values())
+        {
+            if (zone.containsColumn(pos))
             {
                 return Optional.of(zone);
             }
@@ -105,126 +124,78 @@ public class RtsZoneSavedData extends SavedData
         return Optional.empty();
     }
 
-    public synchronized RtsZoneData createZone(
-        final int colonyId,
-        @NotNull final RtsZoneType type,
-        @NotNull final BlockPos firstCorner,
-        @NotNull final BlockPos secondCorner,
-        @Nullable final BlockPos linkedBuildingPos)
+    /**
+     * All zones (of any colony) whose footprint overlaps the given box horizontally.
+     */
+    @NotNull
+    public List<RtsZoneData> getZonesOverlapping(@NotNull final BoundingBox box)
     {
-        final RtsZoneData zone = RtsZoneData.fromCorners(colonyId, type, firstCorner, secondCorner, linkedBuildingPos);
-        addOrReplaceZone(zone);
-        return zone;
-    }
-
-    public synchronized void putZone(@NotNull final RtsZoneData zone)
-    {
-        Objects.requireNonNull(zone, "zone must not be null");
-        zones.put(zone.id(), zone);
-        revision++;
-        setDirty();
-    }
-
-    public synchronized void addOrReplaceZone(@NotNull final RtsZoneData zone)
-    {
-        Objects.requireNonNull(zone, "zone must not be null");
-        removeZonesIntersecting(zone.colonyId(), zone.bounds());
-        putZone(zone);
-    }
-
-    public synchronized boolean removeZone(@Nullable final UUID zoneId)
-    {
-        if (zoneId == null)
+        final List<RtsZoneData> result = new ArrayList<>();
+        for (final RtsZoneData zone : zones.values())
         {
-            return false;
+            if (RtsZoneBounds.overlapsHorizontally(zone.bounds(), box))
+            {
+                result.add(zone);
+            }
         }
-        if (zones.remove(zoneId) != null)
+        return result;
+    }
+
+    /**
+     * Finds the zone linked to the hut at the given position.
+     */
+    @NotNull
+    public Optional<RtsZoneData> getZoneLinkedTo(@NotNull final BlockPos buildingPos)
+    {
+        for (final RtsZoneData zone : zones.values())
         {
-            revision++;
-            setDirty();
+            if (buildingPos.equals(zone.linkedBuildingPos()))
+            {
+                return Optional.of(zone);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Inserts or replaces the zone with the same id.
+     */
+    public void putZone(@NotNull final RtsZoneData zone)
+    {
+        zones.put(zone.id(), zone);
+        markChanged();
+    }
+
+    public boolean removeZone(@Nullable final UUID zoneId)
+    {
+        if (zoneId != null && zones.remove(zoneId) != null)
+        {
+            markChanged();
             return true;
         }
         return false;
     }
 
-    public synchronized int removeZonesIntersecting(@Nullable final BoundingBox selectionBox)
+    /**
+     * Removes all zones of a colony, e.g. when the colony is deleted.
+     *
+     * @return the number of removed zones.
+     */
+    public int removeZonesOfColony(final int colonyId)
     {
-        return removeZonesIntersecting(0, selectionBox);
-    }
-
-    public synchronized int removeZonesIntersecting(final int colonyId, @Nullable final BoundingBox selectionBox)
-    {
-        if (selectionBox == null)
+        final int before = zones.size();
+        zones.values().removeIf(zone -> zone.colonyId() == colonyId);
+        final int removed = before - zones.size();
+        if (removed > 0)
         {
-            return 0;
-        }
-        final List<UUID> toRemove = zones.values().stream()
-            .filter(z -> (colonyId <= 0 || z.colonyId() == colonyId || z.colonyId() == 0) && z.intersects(selectionBox))
-            .map(RtsZoneData::id)
-            .toList();
-        int removed = 0;
-        for (final UUID id : toRemove)
-        {
-            if (removeZone(id))
-            {
-                removed++;
-            }
+            markChanged();
         }
         return removed;
     }
 
-    private long cachedContainerRevision = -1L;
-    private long cachedContainerScanTick = -1000L;
-    private List<BlockPos> cachedStorageContainers = List.of();
-
-    public synchronized long getRevision()
+    private void markChanged()
     {
-        return revision;
-    }
-
-    /**
-     * Returns cached container positions inside STORAGE zones, refreshing only when zones change or TTL (100 ticks) expires.
-     */
-    @NotNull
-    public synchronized List<BlockPos> getCachedStorageContainers(@NotNull final ServerLevel level)
-    {
-        final long now = level.getGameTime();
-        if (cachedContainerRevision == revision && (now - cachedContainerScanTick) < 100L)
-        {
-            return cachedStorageContainers;
-        }
-        final List<BlockPos> discovered = new ArrayList<>();
-        final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (final RtsZoneData zone : zones.values())
-        {
-            if (zone.type() != RtsZoneType.STORAGE)
-            {
-                continue;
-            }
-            final BoundingBox box = zone.bounds();
-            for (int x = box.minX(); x <= box.maxX(); x++)
-            {
-                for (int y = box.minY(); y <= box.maxY(); y++)
-                {
-                    for (int z = box.minZ(); z <= box.maxZ(); z++)
-                    {
-                        cursor.set(x, y, z);
-                        if (!level.isLoaded(cursor))
-                        {
-                            continue;
-                        }
-                        final var be = level.getBlockEntity(cursor);
-                        if (be instanceof com.minecolonies.core.tileentities.TileEntityRack || be instanceof net.minecraft.world.Container)
-                        {
-                            discovered.add(cursor.immutable());
-                        }
-                    }
-                }
-            }
-        }
-        cachedStorageContainers = Collections.unmodifiableList(discovered);
-        cachedContainerRevision = revision;
-        cachedContainerScanTick = now;
-        return cachedStorageContainers;
+        revision++;
+        setDirty();
     }
 }
