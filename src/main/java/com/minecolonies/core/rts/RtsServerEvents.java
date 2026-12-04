@@ -19,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 public final class RtsServerEvents
 {
     private static final long SYNC_INTERVAL_TICKS    = 20L;
+    private static final long LINK_INTERVAL_TICKS     = 20L * 5L;
     private static final long CLEAN_UP_INTERVAL_TICKS = 20L * 60L;
 
     private RtsServerEvents()
@@ -37,9 +38,14 @@ public final class RtsServerEvents
         if (time % SYNC_INTERVAL_TICKS == 0)
         {
             final boolean roadBoost = MineColonies.getConfig().getServer().rtsRoadSpeedBoost.get();
+            final boolean relink = time % LINK_INTERVAL_TICKS == 0;
             for (final IColony colony : IColonyManager.getInstance().getIColonies(level))
             {
                 RtsRoadSpeedBoost.update(level, colony, roadBoost);
+                if (relink)
+                {
+                    RtsZoneLinker.refresh(level, colony);
+                }
             }
             RtsSnapshotService.syncAll(level);
         }
