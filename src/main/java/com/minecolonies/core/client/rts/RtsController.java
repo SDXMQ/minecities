@@ -1,5 +1,6 @@
 package com.minecolonies.core.client.rts;
 
+import com.minecolonies.api.colony.ICitizenDataView;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.entity.citizen.AbstractEntityCitizen;
@@ -26,9 +27,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -68,6 +72,7 @@ public final class RtsController
     private static final Set<Integer> SELECTED_CITIZENS = new LinkedHashSet<>();
 
     private static boolean active;
+    private static int     idleCursor = -1;
     private static boolean helpVisible;
     private static long    lastFrameNanos;
 
@@ -363,6 +368,10 @@ public final class RtsController
         {
             focusTownHall(mc);
         }
+        while (RtsKeyMappings.FIND_IDLE_CITIZEN.get().consumeClick())
+        {
+            focusNextIdleCitizen(mc);
+        }
         while (RtsKeyMappings.TOGGLE_HELP.get().consumeClick())
         {
             helpVisible = !helpVisible;
@@ -423,6 +432,40 @@ public final class RtsController
         {
             CAMERA.focusOn(mc.player.getX(), mc.player.getZ());
         }
+    }
+
+    /**
+     * Jumps to the next citizen without a job and selects it, cycling through all of them on repeated use.
+     */
+    public static void focusNextIdleCitizen(@NotNull final Minecraft mc)
+    {
+        final IColonyView colony = RtsActions.managedColonyView(mc);
+        if (colony == null || mc.level == null)
+        {
+            return;
+        }
+        final List<Entity> idle = new ArrayList<>();
+        for (final ICitizenDataView citizen : colony.getCitizens().values())
+        {
+            final Entity entity = mc.level.getEntity(citizen.getEntityId());
+            if ((citizen.getJob() == null || citizen.getJob().isEmpty()) && entity != null && entity.isAlive())
+            {
+                idle.add(entity);
+            }
+        }
+        if (idle.isEmpty())
+        {
+            mc.gui.setOverlayMessage(Component.translatable("minecolonies.rts.idle.none"), false);
+            return;
+        }
+        idle.sort(Comparator.comparingInt(Entity::getId));
+        idleCursor = (idleCursor + 1) % idle.size();
+        final Entity target = idle.get(idleCursor);
+        SELECTED_CITIZENS.clear();
+        SELECTED_CITIZENS.add(target.getId());
+        CAMERA.focusOn(target.getX(), target.getZ());
+        mc.gui.setOverlayMessage(Component.translatable("minecolonies.rts.idle.found", target.getDisplayName(), idleCursor + 1, idle.size()), false);
+        RtsActions.playUiSound();
     }
 
     // ------------------------------------------------------------------ per-frame camera

@@ -178,11 +178,13 @@ public final class RtsHud
 
         final RtsColonySnapshot.Resources res = snapshot.resources();
         final RtsClientState.Trend trend = RtsClientState.trend();
-        x = renderStat(graphics, font, x, new ItemStack(Items.PLAYER_HEAD), Component.literal(snapshot.citizens() + "/" + snapshot.maxCitizens()),
+        x = renderStat(graphics, font, x, new ItemStack(Items.PLAYER_HEAD), citizenValue(snapshot),
           snapshot.citizens() >= snapshot.maxCitizens() ? COLOR_BAD : COLOR_TEXT, 0,
           List.of(Component.translatable("minecolonies.rts.hud.citizens"),
-            Component.translatable("minecolonies.rts.hud.citizens.desc", snapshot.citizens(), snapshot.maxCitizens(), snapshot.idleCitizens()).withStyle(ChatFormatting.GRAY)));
-        x = renderStat(graphics, font, x, new ItemStack(Items.POPPY), Component.literal(String.format("%.1f", snapshot.happiness())),
+            Component.translatable("minecolonies.rts.hud.citizens.desc", snapshot.citizens(), snapshot.maxCitizens(), snapshot.idleCitizens()).withStyle(ChatFormatting.GRAY),
+            Component.translatable("minecolonies.rts.hud.citizens.click", keyHint(RtsKeyMappings.FIND_IDLE_CITIZEN.get())).withStyle(ChatFormatting.DARK_GRAY)),
+          RtsController::focusNextIdleCitizen);
+        x = renderStat(graphics, font, x, new ItemStack(Items.POPPY), Component.literal(String.format(Locale.ROOT, "%.1f", snapshot.happiness())),
           snapshot.happiness() < 5.0D ? COLOR_BAD : snapshot.happiness() >= 7.5D ? COLOR_GOOD : COLOR_TEXT, 0,
           List.of(Component.translatable("minecolonies.rts.hud.happiness")));
         x = renderResource(graphics, font, x, new ItemStack(Items.BREAD), res.food(), trend.food(), "food");
@@ -191,6 +193,17 @@ public final class RtsHud
         x = renderResource(graphics, font, x, new ItemStack(Items.IRON_INGOT), res.minerals(), trend.minerals(), "minerals");
         renderStat(graphics, font, x, new ItemStack(Items.IRON_PICKAXE), Component.literal(Integer.toString(snapshot.pendingWorkOrders())), COLOR_TEXT, 0,
           List.of(Component.translatable("minecolonies.rts.hud.work_orders")));
+    }
+
+    @NotNull
+    private static Component citizenValue(@NotNull final RtsColonySnapshot snapshot)
+    {
+        final MutableComponent value = Component.literal(snapshot.citizens() + "/" + snapshot.maxCitizens());
+        if (snapshot.idleCitizens() > 0)
+        {
+            value.append(Component.literal(" (" + snapshot.idleCitizens() + ")").withStyle(ChatFormatting.YELLOW));
+        }
+        return value;
     }
 
     private static int renderResource(@NotNull final GuiGraphics graphics, @NotNull final Font font, final int x, @NotNull final ItemStack icon, final int amount, final int perMinute, @NotNull final String key)
@@ -217,6 +230,20 @@ public final class RtsHud
       final int trend,
       @NotNull final List<Component> tooltip)
     {
+        return renderStat(graphics, font, x, icon, value, color, trend, tooltip, null);
+    }
+
+    private static int renderStat(
+      @NotNull final GuiGraphics graphics,
+      @NotNull final Font font,
+      final int x,
+      @NotNull final ItemStack icon,
+      @NotNull final Component value,
+      final int color,
+      final int trend,
+      @NotNull final List<Component> tooltip,
+      @Nullable final Consumer<Minecraft> action)
+    {
         final int textY = (BAR_HEIGHT - font.lineHeight) / 2 + 1;
         graphics.renderItem(icon, x, 2);
         int end = x + 18;
@@ -228,7 +255,7 @@ public final class RtsHud
             graphics.drawString(font, text, end + 2, textY, trend > 0 ? COLOR_GOOD : COLOR_BAD, true);
             end += font.width(text) + 2;
         }
-        hitAreas.add(new HitArea(x, 0, end - x, BAR_HEIGHT, null, tooltip));
+        hitAreas.add(new HitArea(x, 0, end - x, BAR_HEIGHT, action, tooltip));
         return end + 10;
     }
 
@@ -539,6 +566,7 @@ public final class RtsHud
           Component.translatable("minecolonies.rts.help.select"),
           Component.translatable("minecolonies.rts.help.order", keyHint(RtsKeyMappings.CYCLE_CITIZEN_JOB.get())),
           Component.translatable("minecolonies.rts.help.focus", keyHint(RtsKeyMappings.FOCUS_TOWN_HALL.get())),
+          Component.translatable("minecolonies.rts.help.idle", keyHint(RtsKeyMappings.FIND_IDLE_CITIZEN.get())),
           Component.translatable("minecolonies.rts.help.exit", keyHint(RtsKeyMappings.TOGGLE_RTS_CAMERA.get())));
 
         int w = font.width(Component.translatable("minecolonies.rts.help.title"));

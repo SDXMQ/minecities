@@ -166,5 +166,10 @@
   "minecolonies.config.rtsmaxzonespercolony": "RTS 콜로니당 최대 구역 수",
   "minecolonies.config.rtsmaxzonespercolony.comment": "콜로니 하나가 가질 수 있는 최대 구역 수.",
   "minecolonies.config.rtsmilestonerewards": "RTS 목표 보상",
-  "minecolonies.config.rtsmilestonerewards.comment": "콜로니 목표 달성 보상으로 아이템을 지급합니다."
+  "minecolonies.config.rtsmilestonerewards.comment": "콜로니 목표 달성 보상으로 아이템을 지급합니다.",
+  "key.minecolonies.rts.find_idle": "놀고 있는 시민 찾기",
+  "minecolonies.rts.idle.none": "모든 시민이 일하고 있습니다",
+  "minecolonies.rts.idle.found": "%s — 직업 없음 (%s/%s)",
+  "minecolonies.rts.hud.citizens.click": "클릭 또는 %s: 직업 없는 시민 찾기",
+  "minecolonies.rts.help.idle": "%s: 직업 없는 시민 찾기"
 }

@@ -166,5 +166,10 @@
   "minecolonies.config.rtsmaxzonespercolony": "RTS Max Zones per Colony",
   "minecolonies.config.rtsmaxzonespercolony.comment": "Maximum number of zones a colony may have.",
   "minecolonies.config.rtsmilestonerewards": "RTS Goal Rewards",
-  "minecolonies.config.rtsmilestonerewards.comment": "Give item rewards when colony goals are claimed."
+  "minecolonies.config.rtsmilestonerewards.comment": "Give item rewards when colony goals are claimed.",
+  "key.minecolonies.rts.find_idle": "Find Idle Citizen",
+  "minecolonies.rts.idle.none": "Everyone has a job",
+  "minecolonies.rts.idle.found": "%s has no job (%s/%s)",
+  "minecolonies.rts.hud.citizens.click": "Click or %s: find a citizen without a job",
+  "minecolonies.rts.help.idle": "%s: find citizens without a job"
 }
