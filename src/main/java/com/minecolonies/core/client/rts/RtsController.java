@@ -398,6 +398,10 @@ public final class RtsController
         {
             focusNextIdleCitizen(mc);
         }
+        while (RtsKeyMappings.TOGGLE_CITY_PANEL.get().consumeClick())
+        {
+            RtsCityPanel.toggle();
+        }
         while (RtsKeyMappings.CYCLE_SPEED.get().consumeClick())
         {
             RtsGameClient.cycleSpeed(mc);
@@ -455,6 +459,11 @@ public final class RtsController
                                    ? Component.translatable("minecolonies.rts.tool.erase")
                                    : Component.translatable("minecolonies.rts.tool.zone", TOOLS.zoneType().displayName()), false);
         RtsActions.playUiSound();
+    }
+
+    public static void focusOn(@NotNull final BlockPos pos)
+    {
+        CAMERA.focusOn(pos.getX() + 0.5D, pos.getZ() + 0.5D);
     }
 
     public static void focusTownHall(@NotNull final Minecraft mc)

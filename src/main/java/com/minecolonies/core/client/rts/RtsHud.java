@@ -47,6 +47,8 @@ public final class RtsHud
     private static final int PANEL_PADDING  = 5;
     private static final int GOAL_PANEL_W   = 156;
     private static final int TUTORIAL_PANEL_W = 190;
+    private static final int CITY_PANEL_MIN_W = 200;
+    private static final int CITY_PANEL_MAX_W = 280;
     private static final int BOTTOM_MARGIN  = 4;
 
     /**
@@ -162,6 +164,10 @@ public final class RtsHud
         {
             renderTutorialPanel(graphics, font);
         }
+        if (RtsCityPanel.isOpen() && snapshot.hasColony())
+        {
+            renderCityPanel(mc, graphics, font, mouseX, mouseY);
+        }
         final int toolbarTop = renderToolbar(graphics, font, width, height);
         renderContextPanel(mc, graphics, font, width, toolbarTop);
         renderDragLabel(graphics, font, mouseX, mouseY);
@@ -206,13 +212,75 @@ public final class RtsHud
           RtsController::focusNextIdleCitizen);
         x = renderStat(graphics, font, x, new ItemStack(Items.POPPY), Component.literal(String.format(Locale.ROOT, "%.1f", snapshot.happiness())),
           snapshot.happiness() < 5.0D ? COLOR_BAD : snapshot.happiness() >= 7.5D ? COLOR_GOOD : COLOR_TEXT, 0,
-          List.of(Component.translatable("minecolonies.rts.hud.happiness")));
+          List.of(Component.translatable("minecolonies.rts.hud.happiness"),
+            Component.translatable("minecolonies.rts.hud.open_city_tab").withStyle(ChatFormatting.DARK_GRAY)),
+          mc -> RtsCityPanel.selectTab(RtsCityPanel.Tab.CITIZENS));
         x = renderResource(graphics, font, x, new ItemStack(Items.BREAD), res.food(), trend.food(), "food");
         x = renderResource(graphics, font, x, new ItemStack(Items.OAK_LOG), res.wood(), trend.wood(), "wood");
         x = renderResource(graphics, font, x, new ItemStack(Items.COBBLESTONE), res.stone(), trend.stone(), "stone");
         x = renderResource(graphics, font, x, new ItemStack(Items.IRON_INGOT), res.minerals(), trend.minerals(), "minerals");
-        renderStat(graphics, font, x, new ItemStack(Items.IRON_PICKAXE), Component.literal(Integer.toString(snapshot.pendingWorkOrders())), COLOR_TEXT, 0,
-          List.of(Component.translatable("minecolonies.rts.hud.work_orders")));
+        x = renderStat(graphics, font, x, new ItemStack(Items.IRON_PICKAXE), Component.literal(Integer.toString(snapshot.pendingWorkOrders())), COLOR_TEXT, 0,
+          List.of(Component.translatable("minecolonies.rts.hud.work_orders"),
+            Component.translatable("minecolonies.rts.hud.open_city_tab").withStyle(ChatFormatting.DARK_GRAY)),
+          mc -> RtsCityPanel.selectTab(RtsCityPanel.Tab.CONSTRUCTION));
+        renderStat(graphics, font, x, new ItemStack(Items.WRITABLE_BOOK), Component.translatable("minecolonies.rts.city.title"),
+          RtsCityPanel.isOpen() ? COLOR_GOLD : COLOR_TEXT, 0,
+          List.of(Component.translatable("minecolonies.rts.city.title"),
+            Component.translatable("minecolonies.rts.city.title.desc", keyHint(RtsKeyMappings.TOGGLE_CITY_PANEL.get())).withStyle(ChatFormatting.GRAY)),
+          mc -> RtsCityPanel.toggle());
+    }
+
+    /**
+     * The city overview window: tab strip, then the open tab's rows. Rows with an action are clickable.
+     */
+    private static void renderCityPanel(@NotNull final Minecraft mc, @NotNull final GuiGraphics graphics, @NotNull final Font font, final int mouseX, final int mouseY)
+    {
+        final List<RtsCityPanel.Row> rows = RtsCityPanel.rows(mc);
+        final RtsCityPanel.Tab[] tabs = RtsCityPanel.Tab.values();
+        final int w = Math.max(CITY_PANEL_MIN_W, Math.min(CITY_PANEL_MAX_W, RtsCityPanel.width(font, rows) + 2 * PANEL_PADDING));
+        final int x = RtsTutorial.isActive() ? TUTORIAL_PANEL_W + 2 * PANEL_PADDING : PANEL_PADDING;
+        final int y = BAR_HEIGHT + 4;
+        final int tabH = 16;
+        final int rowH = font.lineHeight + 3;
+        final int h = tabH + 2 * PANEL_PADDING + rows.size() * rowH;
+
+        graphics.fill(x, y, x + w, y + h, COLOR_PANEL);
+        graphics.renderOutline(x, y, w, h, 0x60FFFFFF);
+        hitAreas.add(new HitArea(x, y, w, h, null, List.of()));
+
+        final int closeW = 12;
+        final int tabW = (w - closeW) / tabs.length;
+        for (int i = 0; i < tabs.length; i++)
+        {
+            final RtsCityPanel.Tab tab = tabs[i];
+            final int tx = x + i * tabW;
+            final boolean selected = RtsCityPanel.tab() == tab;
+            final boolean hot = mouseX >= tx && mouseY >= y && mouseX < tx + tabW && mouseY < y + tabH;
+            graphics.fill(tx, y, tx + tabW - 1, y + tabH, selected ? 0xC0303C48 : hot ? COLOR_BUTTON_HOT : COLOR_BUTTON);
+            if (selected)
+            {
+                graphics.fill(tx, y + tabH - 2, tx + tabW - 1, y + tabH, COLOR_GOLD);
+            }
+            final String label = font.plainSubstrByWidth(tab.title().getString(), tabW - 4);
+            graphics.drawString(font, label, tx + (tabW - 1 - font.width(label)) / 2, y + 4, selected ? COLOR_GOLD : COLOR_TEXT, true);
+            hitAreas.add(new HitArea(tx, y, tabW - 1, tabH, m -> RtsCityPanel.selectTab(tab), List.of()));
+        }
+        final int cx = x + w - closeW;
+        graphics.drawString(font, "×", cx + (closeW - font.width("×")) / 2, y + 4, COLOR_MUTED, true);
+        hitAreas.add(new HitArea(cx, y, closeW, tabH, m -> RtsCityPanel.toggle(), List.of(Component.translatable("minecolonies.rts.city.close"))));
+
+        int rowY = y + tabH + PANEL_PADDING;
+        final int inner = w - 2 * PANEL_PADDING;
+        for (final RtsCityPanel.Row row : rows)
+        {
+            final boolean hot = mouseX >= x && mouseX < x + w && mouseY >= rowY - 1 && mouseY < rowY + rowH - 1;
+            RtsCityPanel.drawRow(graphics, font, row, x + PANEL_PADDING, rowY, inner, hot);
+            if (row.action() != null)
+            {
+                hitAreas.add(new HitArea(x, rowY - 1, w, rowH, row.action(), List.of()));
+            }
+            rowY += rowH;
+        }
     }
 
     /**
@@ -708,6 +776,7 @@ public final class RtsHud
           Component.translatable("minecolonies.rts.help.order", keyHint(RtsKeyMappings.CYCLE_CITIZEN_JOB.get())),
           Component.translatable("minecolonies.rts.help.focus", keyHint(RtsKeyMappings.FOCUS_TOWN_HALL.get())),
           Component.translatable("minecolonies.rts.help.idle", keyHint(RtsKeyMappings.FIND_IDLE_CITIZEN.get())),
+          Component.translatable("minecolonies.rts.help.city", keyHint(RtsKeyMappings.TOGGLE_CITY_PANEL.get())),
           Component.translatable("minecolonies.rts.help.exit", keyHint(RtsKeyMappings.TOGGLE_RTS_CAMERA.get())));
 
         int w = font.width(Component.translatable("minecolonies.rts.help.title"));
