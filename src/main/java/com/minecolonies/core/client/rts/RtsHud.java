@@ -13,6 +13,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.locale.Language;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -150,10 +152,12 @@ public final class RtsHud
         renderTopBar(graphics, font, snapshot, width);
         if (snapshot.hasColony())
         {
+            int rightTop = BAR_HEIGHT + 4;
             if (RtsGameClient.showsGoals())
             {
-                renderGoalPanel(graphics, font, snapshot.milestone(), width);
+                rightTop = renderGoalPanel(graphics, font, snapshot.milestone(), width) + 4;
             }
+            renderNotifications(graphics, font, width, rightTop, mouseX, mouseY);
             renderRaidBanner(graphics, font, snapshot, width);
         }
         else
@@ -370,7 +374,7 @@ public final class RtsHud
         return end + 10;
     }
 
-    private static void renderGoalPanel(@NotNull final GuiGraphics graphics, @NotNull final Font font, @NotNull final RtsMilestones.Progress progress, final int width)
+    private static int renderGoalPanel(@NotNull final GuiGraphics graphics, @NotNull final Font font, @NotNull final RtsMilestones.Progress progress, final int width)
     {
         final RtsMilestones.Milestone milestone = progress.milestone();
         final int x = width - GOAL_PANEL_W - PANEL_PADDING;
@@ -387,7 +391,7 @@ public final class RtsHud
         if (milestone == null)
         {
             graphics.drawString(font, Component.translatable("minecolonies.rts.goal.all_done"), x + PANEL_PADDING, y + 7, COLOR_GOLD, true);
-            return;
+            return y + panelHeight;
         }
 
         final int total = RtsMilestones.Milestone.values().length;
@@ -431,6 +435,7 @@ public final class RtsHud
                 RtsActions.playUiSound();
             }, rewards));
         }
+        return y + panelHeight;
     }
 
     /**
@@ -473,6 +478,35 @@ public final class RtsHud
             RtsTutorial.skip();
             RtsActions.playUiSound();
         }, List.of(Component.translatable("minecolonies.rts.tutorial.skip.tooltip"))));
+    }
+
+    /**
+     * City news feed on the right, newest on top. Entries with a place move the camera there when clicked.
+     */
+    private static void renderNotifications(@NotNull final GuiGraphics graphics, @NotNull final Font font, final int width, final int top, final int mouseX, final int mouseY)
+    {
+        final long now = System.currentTimeMillis();
+        final int x = width - GOAL_PANEL_W - PANEL_PADDING;
+        final int rowH = font.lineHeight + 6;
+        int y = top;
+        for (final RtsNotifications.Entry entry : RtsNotifications.visible())
+        {
+            final int alpha = Math.round(entry.alpha(now) * 255.0F);
+            if (alpha < 8)
+            {
+                continue;
+            }
+            final boolean hot = entry.pos() != null && mouseX >= x && mouseX < x + GOAL_PANEL_W && mouseY >= y && mouseY < y + rowH;
+            graphics.fill(x, y, x + GOAL_PANEL_W, y + rowH, ((alpha * (hot ? 0xE0 : 0xB0) / 255) << 24) | 0x101418);
+            graphics.fill(x, y, x + 2, y + rowH, (alpha << 24) | (entry.kind().color() & 0xFFFFFF));
+            final int textColor = (Math.max(alpha, 8) << 24) | 0xE8E8E8;
+            graphics.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(entry.text(), GOAL_PANEL_W - 2 * PANEL_PADDING - 2)),
+              x + PANEL_PADDING + 1, y + 3, textColor, true);
+            final BlockPos pos = entry.pos();
+            final List<Component> tooltip = font.width(entry.text()) > GOAL_PANEL_W - 2 * PANEL_PADDING - 2 ? List.of(entry.text()) : List.of();
+            hitAreas.add(new HitArea(x, y, GOAL_PANEL_W, rowH, pos == null ? null : mc -> RtsController.focusOn(pos), tooltip));
+            y += rowH + 2;
+        }
     }
 
     private static void renderRaidBanner(@NotNull final GuiGraphics graphics, @NotNull final Font font, @NotNull final RtsColonySnapshot snapshot, final int width)

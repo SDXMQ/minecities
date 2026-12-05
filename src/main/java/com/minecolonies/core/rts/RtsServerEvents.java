@@ -42,6 +42,7 @@ public final class RtsServerEvents
             for (final IColony colony : IColonyManager.getInstance().getIColonies(level))
             {
                 RtsRoadSpeedBoost.update(level, colony, roadBoost);
+                RtsEventFeed.poll(level, colony);
                 if (relink)
                 {
                     RtsZoneLinker.refresh(level, colony);
@@ -65,6 +66,7 @@ public final class RtsServerEvents
     @SubscribeEvent
     public static void onServerStopped(@NotNull final ServerStoppedEvent event)
     {
+        RtsEventFeed.clear();
         RtsPlayerSessions.clear();
         RtsSnapshotService.clearCaches();
     }

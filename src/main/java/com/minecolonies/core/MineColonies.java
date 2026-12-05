@@ -27,6 +27,7 @@ import com.minecolonies.apiimp.ClientMinecoloniesAPIImpl;
 import com.minecolonies.apiimp.CommonMinecoloniesAPIImpl;
 import com.minecolonies.apiimp.initializer.*;
 import com.minecolonies.core.blocks.BlockDecorationController;
+import com.minecolonies.core.rts.RtsEventFeed;
 import com.minecolonies.core.blocks.BlockPlantationField;
 import com.minecolonies.core.blocks.huts.BlockHutGateHouse;
 import com.minecolonies.core.blocks.huts.BlockHutMiner;
@@ -196,6 +197,7 @@ public class MineColonies
         AdvancementTriggers.preInit();
 
         StandardFactoryControllerInitializer.onPreInit();
+        RtsEventFeed.init();
 
         event.enqueueWork(ModLootConditions::init);
         event.enqueueWork(ModTags::init);

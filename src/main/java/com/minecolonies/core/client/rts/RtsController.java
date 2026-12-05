@@ -270,6 +270,7 @@ public final class RtsController
      */
     public static void reset()
     {
+        RtsNotifications.clear();
         active = false;
         locked = false;
         helpVisible = false;

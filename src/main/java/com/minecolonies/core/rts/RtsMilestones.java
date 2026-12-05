@@ -35,7 +35,10 @@ public final class RtsMilestones
         ZONES((colony, zones) -> zones),
         POPULATION((colony, zones) -> colony.getCitizenManager().getCurrentCitizenCount()),
         HAPPINESS_TENTHS((colony, zones) -> (int) Math.floor(colony.getOverallHappiness() * 10.0D)),
-        TOWN_HALL_LEVEL((colony, zones) -> colony.getServerBuildingManager().hasTownHall() ? colony.getServerBuildingManager().getTownHall().getBuildingLevel() : 0);
+        TOWN_HALL_LEVEL((colony, zones) -> colony.getServerBuildingManager().hasTownHall() ? colony.getServerBuildingManager().getTownHall().getBuildingLevel() : 0),
+        RESEARCH_COMPLETED((colony, zones) -> colony.getResearchManager().getResearchTree().getCompletedList().size()),
+        INDUSTRY_BUILDINGS((colony, zones) -> countBuilt(colony, RtsZoneCategory.INDUSTRY)),
+        BUILDINGS((colony, zones) -> countBuilt(colony, null));
 
         private final ToIntBiFunction<IColony, Integer> evaluator;
 
@@ -61,7 +64,21 @@ public final class RtsMilestones
         HAPPY_COLONY("happy_colony", Metric.HAPPINESS_TENTHS, null, 70, () -> List.of(new ItemStack(Items.GOLD_INGOT, 8))),
         TOWN_HALL_2("town_hall_2", Metric.TOWN_HALL_LEVEL, null, 2, () -> List.of(new ItemStack(Items.IRON_INGOT, 16))),
         POPULATION_20("population_20", Metric.POPULATION, null, 20, () -> List.of(new ItemStack(Items.DIAMOND, 4))),
-        TOWN_HALL_3("town_hall_3", Metric.TOWN_HALL_LEVEL, null, 3, () -> List.of(new ItemStack(Items.EMERALD, 16)));
+        TOWN_HALL_3("town_hall_3", Metric.TOWN_HALL_LEVEL, null, 3, () -> List.of(new ItemStack(Items.EMERALD, 16))),
+        // Mid and late game: walk the player through the rest of the building tree.
+        RESTAURANT("restaurant", null, () -> ModBlocks.blockHutCook, 1, () -> List.of(new ItemStack(Items.COOKED_PORKCHOP, 32))),
+        UNIVERSITY("university", null, () -> ModBlocks.blockHutUniversity, 1, () -> List.of(new ItemStack(Items.BOOK, 16))),
+        FIRST_RESEARCH("first_research", Metric.RESEARCH_COMPLETED, null, 1, () -> List.of(new ItemStack(Items.EXPERIENCE_BOTTLE, 16))),
+        WORKSHOPS("workshops", Metric.INDUSTRY_BUILDINGS, null, 3, () -> List.of(new ItemStack(Items.IRON_INGOT, 32))),
+        HOSPITAL("hospital", null, () -> ModBlocks.blockHutHospital, 1, () -> List.of(new ItemStack(Items.GOLDEN_APPLE, 4))),
+        SCHOOL("school", null, () -> ModBlocks.blockHutSchool, 1, () -> List.of(new ItemStack(Items.PAPER, 32))),
+        BARRACKS("barracks", null, () -> ModBlocks.blockHutBarracks, 1, () -> List.of(new ItemStack(Items.IRON_CHESTPLATE, 2))),
+        POPULATION_35("population_35", Metric.POPULATION, null, 35, () -> List.of(new ItemStack(Items.DIAMOND, 8))),
+        RESEARCH_5("research_5", Metric.RESEARCH_COMPLETED, null, 5, () -> List.of(new ItemStack(Items.EMERALD, 24))),
+        TOWN_HALL_4("town_hall_4", Metric.TOWN_HALL_LEVEL, null, 4, () -> List.of(new ItemStack(Items.GOLD_BLOCK, 4))),
+        BUILDINGS_25("buildings_25", Metric.BUILDINGS, null, 25, () -> List.of(new ItemStack(Items.DIAMOND, 12))),
+        POPULATION_50("population_50", Metric.POPULATION, null, 50, () -> List.of(new ItemStack(Items.EMERALD_BLOCK, 8))),
+        TOWN_HALL_5("town_hall_5", Metric.TOWN_HALL_LEVEL, null, 5, () -> List.of(new ItemStack(Items.NETHER_STAR)));
 
         private final String                                   key;
         @Nullable
@@ -229,6 +246,39 @@ public final class RtsMilestones
         }
         final BlockPos center = colony.getServerBuildingManager().getTownHall().getPosition();
         FireworkUtils.spawnFireworksAtAABBCorners(new Tuple<>(center.offset(-3, 4, -3), center.offset(3, 4, 3)), level, 1);
+    }
+
+    /**
+     * Built buildings (level 1 or more), optionally only those of one catalog category.
+     */
+    private static int countBuilt(@NotNull final IColony colony, @Nullable final RtsZoneCategory category)
+    {
+        int count = 0;
+        for (final IBuilding building : colony.getServerBuildingManager().getBuildings().values())
+        {
+            if (building.getBuildingLevel() <= 0)
+            {
+                continue;
+            }
+            if (category == null || categoryOf(building) == category)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Nullable
+    private static RtsZoneCategory categoryOf(@NotNull final IBuilding building)
+    {
+        for (final RtsZoneType type : RtsZoneType.values())
+        {
+            if (type.hutBlock() == building.getBuildingType().getBuildingBlock())
+            {
+                return type.category();
+            }
+        }
+        return null;
     }
 
     private static int highestLevelOf(@NotNull final IColony colony, @NotNull final AbstractBlockHut<?> hut)
