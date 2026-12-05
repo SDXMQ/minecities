@@ -1,32 +1,37 @@
 package com.minecolonies.api.configuration;
 
+import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
+
 /**
- * Defines how dragging a Cities-like zone places or previews MineColonies buildings in RTS mode.
+ * How dragging a zone in RTS mode turns into a MineColonies building.
  * <ul>
- *     <li>{@link #MODE_A_AUTO_PLACE}: (Default) Automatically places the recommended MineColonies hut/field at the zone center and queues a build work order. Detailed adjustment via Mode B remains accessible by right-clicking.</li>
- *     <li>{@link #MODE_B_BLUEPRINT_PREVIEW}: Opens the Structurize/MineColonies Build Tool preview window at the zone center so the player can fine-tune style and rotation before placement.</li>
+ *     <li>{@link #MODE_A_AUTO_PLACE}: places the zone's level-0 hut automatically and queues its construction.</li>
+ *     <li>{@link #MODE_B_BLUEPRINT_PREVIEW}: opens the Structurize build tool at the zone so the player picks style and rotation.</li>
  * </ul>
  */
 public enum RtsZonePlacementMode
 {
-    MODE_A_AUTO_PLACE("방식A:자동배치"),
-    MODE_B_BLUEPRINT_PREVIEW("방식B:상세미리보기");
+    MODE_A_AUTO_PLACE,
+    MODE_B_BLUEPRINT_PREVIEW;
 
-    private final String displayName;
-
-    RtsZonePlacementMode(final String displayName)
+    @NotNull
+    public Component displayName()
     {
-        this.displayName = displayName;
+        return Component.translatable("minecolonies.rts.placement_mode." + name().toLowerCase(Locale.ROOT));
     }
 
-    public String getDisplayName()
+    @NotNull
+    public Component shortName()
     {
-        return displayName;
+        return Component.translatable("minecolonies.rts.placement_mode." + name().toLowerCase(Locale.ROOT) + ".short");
     }
 
     public RtsZonePlacementMode next()
     {
         final RtsZonePlacementMode[] all = values();
-        return all[(this.ordinal() + 1) % all.length];
+        return all[(ordinal() + 1) % all.length];
     }
 }
