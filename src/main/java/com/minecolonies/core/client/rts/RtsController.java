@@ -8,6 +8,7 @@ import com.minecolonies.core.MineColonies;
 import com.minecolonies.core.rts.RtsZoneBounds;
 import com.minecolonies.core.rts.RtsZoneData;
 import com.minecolonies.core.rts.RtsZoneService;
+import com.minecolonies.core.rts.RtsZoneCategory;
 import com.minecolonies.core.rts.RtsZoneType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -294,7 +295,7 @@ public final class RtsController
 
     /**
      * Start of client tick: swallow vanilla key presses that make no sense from the RTS camera, before vanilla handles them.
-     * The hotbar number keys select zone types instead.
+     * The hotbar number keys open building catalog tabs instead.
      */
     public static void onTickStart(@NotNull final Minecraft mc)
     {
@@ -303,14 +304,14 @@ public final class RtsController
             return;
         }
         final KeyMapping[] hotbar = mc.options.keyHotbarSlots;
-        final RtsZoneType[] zones = RtsZoneType.values();
+        final RtsZoneCategory[] categories = RtsZoneCategory.values();
         for (int i = 0; i < hotbar.length; i++)
         {
             while (hotbar[i].consumeClick())
             {
-                if (i < zones.length)
+                if (i < categories.length)
                 {
-                    selectZone(mc, zones[i]);
+                    selectCategory(mc, categories[i]);
                 }
             }
         }
@@ -413,6 +414,12 @@ public final class RtsController
     public static void selectZone(@NotNull final Minecraft mc, @NotNull final RtsZoneType type)
     {
         TOOLS.selectZone(type);
+        announceTool(mc);
+    }
+
+    public static void selectCategory(@NotNull final Minecraft mc, @NotNull final RtsZoneCategory category)
+    {
+        TOOLS.selectCategory(category);
         announceTool(mc);
     }
 

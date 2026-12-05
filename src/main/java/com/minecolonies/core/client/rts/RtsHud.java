@@ -6,6 +6,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.core.rts.RtsColonySnapshot;
 import com.minecolonies.core.rts.RtsMilestones;
 import com.minecolonies.core.rts.RtsZoneData;
+import com.minecolonies.core.rts.RtsZoneCategory;
 import com.minecolonies.core.rts.RtsZoneType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -439,27 +440,35 @@ public final class RtsHud
     private static int renderToolbar(@NotNull final GuiGraphics graphics, @NotNull final Font font, final int width, final int height)
     {
         final RtsToolState tools = RtsController.tools();
-        final RtsZoneType[] zones = RtsZoneType.values();
-        final int count = zones.length + 4;
+        final RtsZoneCategory[] categories = RtsZoneCategory.values();
+        final RtsZoneCategory openCategory = tools.zoneType().category();
+        final int count = categories.length + 4;
         final int buttonW = Math.max(24, Math.min(MAX_BUTTON_W, (width - 2 * PANEL_PADDING) / count - BUTTON_GAP));
+        int labelW = 0;
+        for (final RtsZoneCategory category : categories)
+        {
+            labelW = Math.max(labelW, font.width(category.displayName()));
+        }
         final int sectionGap = 8;
-        final int totalW = count * (buttonW + BUTTON_GAP) - BUTTON_GAP + sectionGap;
+        final int controlsW = 4 * (buttonW + BUTTON_GAP) - BUTTON_GAP;
+        final int categoryW = Math.max(buttonW, Math.min(labelW + 8, (width - 2 * PANEL_PADDING - controlsW - sectionGap) / categories.length - BUTTON_GAP));
+        final int totalW = categories.length * (categoryW + BUTTON_GAP) + sectionGap + controlsW;
         int x = (width - totalW) / 2;
         final int y = height - BUTTON_HEIGHT - BOTTOM_MARGIN;
 
         graphics.fill(x - 3, y - 3, x + totalW + 3, height, COLOR_PANEL);
         hitAreas.add(new HitArea(x - 3, y - 3, totalW + 6, height - y + 3, null, List.of()));
 
-        for (int i = 0; i < zones.length; i++)
+        for (int i = 0; i < categories.length; i++)
         {
-            final RtsZoneType type = zones[i];
-            final boolean selected = !tools.deleteMode() && tools.zoneType() == type;
-            button(graphics, font, x, y, buttonW, type.shortName(), String.valueOf(i + 1), 0xFF000000 | type.rgb(), selected ? COLOR_ACTIVE : 0,
-              mc -> RtsController.selectZone(mc, type),
-              List.of(type.displayName().copy().withStyle(s -> s.withColor(type.rgb())),
-                Component.translatable(type.translationKey() + ".desc").withStyle(ChatFormatting.GRAY),
-                Component.translatable("minecolonies.rts.hud.toolbar.zone_hint").withStyle(ChatFormatting.DARK_GRAY)));
-            x += buttonW + BUTTON_GAP;
+            final RtsZoneCategory category = categories[i];
+            final boolean open = !tools.deleteMode() && openCategory == category;
+            button(graphics, font, x, y, categoryW, category.displayName(), String.valueOf(i + 1), 0xFF000000 | category.rgb(), open ? COLOR_ACTIVE : 0,
+              mc -> RtsController.selectCategory(mc, category),
+              List.of(category.displayName().copy().withStyle(s -> s.withColor(category.rgb())),
+                Component.translatable(category.translationKey() + ".desc").withStyle(ChatFormatting.GRAY),
+                Component.translatable("minecolonies.rts.hud.toolbar.category_hint").withStyle(ChatFormatting.DARK_GRAY)));
+            x += categoryW + BUTTON_GAP;
         }
         x += sectionGap;
 
@@ -481,7 +490,44 @@ public final class RtsHud
         button(graphics, font, x, y, buttonW, Component.literal("?"), keyHint(RtsKeyMappings.TOGGLE_HELP.get()), 0xFFC0C0C0, RtsController.isHelpVisible() ? COLOR_ACTIVE : 0,
           mc -> RtsController.toggleHelp(), List.of(Component.translatable("minecolonies.rts.help.title")));
 
-        return y - 3;
+        return tools.deleteMode() ? y - 3 : renderCatalog(graphics, font, width, y - 3, openCategory);
+    }
+
+    /**
+     * Draws the open catalog tab's buildings in rows above the tool bar; returns the top edge.
+     */
+    private static int renderCatalog(@NotNull final GuiGraphics graphics, @NotNull final Font font, final int width, final int bottom, @NotNull final RtsZoneCategory category)
+    {
+        final RtsToolState tools = RtsController.tools();
+        final List<RtsZoneType> types = category.types();
+        int labelW = 0;
+        for (final RtsZoneType type : types)
+        {
+            labelW = Math.max(labelW, font.width(type.shortName()));
+        }
+        final int itemW = Math.max(36, Math.min(72, labelW + 10));
+        final int perRow = Math.max(1, Math.min(types.size(), (width - 2 * PANEL_PADDING) / (itemW + BUTTON_GAP)));
+        final int rows = (types.size() + perRow - 1) / perRow;
+        final int rowW = perRow * (itemW + BUTTON_GAP) - BUTTON_GAP;
+        final int left = (width - rowW) / 2;
+        final int top = bottom - 4 - rows * (BUTTON_HEIGHT + BUTTON_GAP) - 2;
+
+        graphics.fill(left - 3, top - 3, left + rowW + 3, bottom - 4 + 1, COLOR_PANEL);
+        graphics.fill(left - 3, top - 3, left + rowW + 3, top - 2, 0xFF000000 | category.rgb());
+        hitAreas.add(new HitArea(left - 3, top - 3, rowW + 6, bottom - top, null, List.of()));
+
+        for (int i = 0; i < types.size(); i++)
+        {
+            final RtsZoneType type = types.get(i);
+            final int bx = left + (i % perRow) * (itemW + BUTTON_GAP);
+            final int by = top + (i / perRow) * (BUTTON_HEIGHT + BUTTON_GAP);
+            button(graphics, font, bx, by, itemW, type.shortName(), "", 0xFF000000 | type.rgb(), tools.zoneType() == type ? COLOR_ACTIVE : 0,
+              mc -> RtsController.selectZone(mc, type),
+              List.of(type.displayName().copy().withStyle(s -> s.withColor(type.rgb())),
+                Component.translatable(type.translationKey() + ".desc").withStyle(ChatFormatting.GRAY),
+                Component.translatable("minecolonies.rts.hud.toolbar.zone_hint").withStyle(ChatFormatting.DARK_GRAY)));
+        }
+        return top - 3;
     }
 
     private static void button(
