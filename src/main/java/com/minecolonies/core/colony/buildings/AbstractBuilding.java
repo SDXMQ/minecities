@@ -92,6 +92,8 @@ import static com.minecolonies.api.util.constant.NbtTagConstants.*;
 import static com.minecolonies.api.util.constant.Suppression.GENERIC_WILDCARD;
 import static com.minecolonies.api.util.constant.Suppression.UNCHECKED;
 import static com.minecolonies.api.util.constant.TranslationConstants.*;
+import com.minecolonies.core.rts.RtsSandbox;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Base building class, has all the foundation for what a building stores and does.
@@ -783,6 +785,13 @@ public abstract class AbstractBuilding extends AbstractBuildingContainer
     @Override
     public void requestUpgrade(final Player player, final BlockPos builder)
     {
+        // Sandbox city games build at once, without builders, materials or research.
+        if (colony.getWorld() != null && RtsSandbox.isSandbox(colony.getWorld().getServer())
+              && RtsSandbox.buildInstantly(this, player instanceof ServerPlayer serverPlayer ? serverPlayer : null))
+        {
+            return;
+        }
+
         final ResourceLocation hutResearch = colony.getResearchManager().getResearchEffectIdFrom(this.getBuildingType().getBuildingBlock());
 
         if (MinecoloniesAPIProxy.getInstance().getGlobalResearchTree().hasResearchEffect(hutResearch) &&

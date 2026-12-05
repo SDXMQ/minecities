@@ -12,27 +12,33 @@ public enum RtsGameMode
     /**
      * Step-by-step lessons on the controls first, then the guided goals.
      */
-    TUTORIAL(0, "tutorial", GameType.SURVIVAL, true),
+    TUTORIAL(0, "tutorial", GameType.SURVIVAL, true, false),
     /**
      * The guided goal campaign with a hint for every goal.
      */
-    GUIDED(1, "guided", GameType.SURVIVAL, true),
+    GUIDED(1, "guided", GameType.SURVIVAL, true, false),
     /**
-     * Sandbox: no goals, unlimited materials.
+     * Survival without guidance: no goals, hints or lessons.
      */
-    FREE(2, "free", GameType.CREATIVE, false);
+    FREE(2, "free", GameType.SURVIVAL, false, false),
+    /**
+     * Creative with cheats: buildings go up at once, no research locks, no raids.
+     */
+    SANDBOX(3, "sandbox", GameType.CREATIVE, false, true);
 
     private final int      id;
     private final String   key;
     private final GameType gameType;
     private final boolean  goals;
+    private final boolean  sandbox;
 
-    RtsGameMode(final int id, final String key, final GameType gameType, final boolean goals)
+    RtsGameMode(final int id, final String key, final GameType gameType, final boolean goals, final boolean sandbox)
     {
         this.id = id;
         this.key = key;
         this.gameType = gameType;
         this.goals = goals;
+        this.sandbox = sandbox;
     }
 
     /**
@@ -58,6 +64,14 @@ public enum RtsGameMode
     public boolean hasGoals()
     {
         return goals;
+    }
+
+    /**
+     * Whether the sandbox cheats apply.
+     */
+    public boolean isSandbox()
+    {
+        return sandbox;
     }
 
     @NotNull

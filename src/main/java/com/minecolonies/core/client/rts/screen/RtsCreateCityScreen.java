@@ -19,7 +19,7 @@ import java.util.List;
  */
 public class RtsCreateCityScreen extends Screen
 {
-    private static final int PANEL_WIDTH = 440;
+    private static final int PANEL_WIDTH = 480;
     private static final int PAD         = 14;
     private static final int FIELD_H     = 18;
     private static final int MODE_CARD_H = 58;
@@ -81,7 +81,8 @@ public class RtsCreateCityScreen extends Screen
 
         rowMode = y;
         y += 12;
-        final int modeW = (inner - 2 * 6) / 3;
+        final int modeCount = RtsGameMode.values().length;
+        final int modeW = (inner - (modeCount - 1) * 6) / modeCount;
         int x = left;
         for (final RtsGameMode option : RtsGameMode.values())
         {

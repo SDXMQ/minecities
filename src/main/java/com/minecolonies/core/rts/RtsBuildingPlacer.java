@@ -106,7 +106,7 @@ public final class RtsBuildingPlacer
             return Outcome.linked(existing.getPosition(), queueConstruction(player, colony, existing, zoneType));
         }
 
-        if (isResearchLocked(colony, hutBlock))
+        if (!RtsSandbox.isSandbox(level.getServer()) && isResearchLocked(colony, hutBlock))
         {
             return Outcome.notPlaced(Component.translatable("minecolonies.rts.placement.research_locked", zoneType.displayName()));
         }
@@ -143,7 +143,7 @@ public final class RtsBuildingPlacer
      */
     public static void retryWaitingConstruction(@NotNull final ServerLevel level, @NotNull final IColony colony)
     {
-        if (!RtsCityGame.isCityGame(level.getServer()))
+        if (!RtsCityGame.isCityGame(level.getServer()) || RtsSandbox.isSandbox(level.getServer()))
         {
             return;
         }
@@ -375,6 +375,11 @@ public final class RtsBuildingPlacer
     {
         if (building.getBuildingLevel() > 0 || building.isPendingConstruction())
         {
+            return null;
+        }
+        if (RtsSandbox.isSandbox(player.server))
+        {
+            building.requestUpgrade(player, BlockPos.ZERO);
             return null;
         }
 

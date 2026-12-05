@@ -30,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import com.minecolonies.api.colony.buildings.IBuilding;
 
 /**
  * Turns a world created from the new game screen into a city game: stores the settings, founds the city around the
@@ -129,7 +130,7 @@ public final class RtsCityGame
         final IColony colony = colony(server, data);
         if (colony != null)
         {
-            colony.getRaiderManager().setCanHaveRaiderEvents(settings.difficulty().raids());
+            colony.getRaiderManager().setCanHaveRaiderEvents(settings.difficulty().raids() && !settings.mode().isSandbox());
             final BlockPos center = colony.getCenter();
             player.teleportTo(server.overworld(), center.getX() + 0.5D, center.getY() + 6.0D, center.getZ() + 0.5D, player.getYRot(), player.getXRot());
         }
@@ -194,6 +195,11 @@ public final class RtsCityGame
         final IColony colony = IColonyManager.getInstance().createColony(level, site, player, settings.cityName(), pack);
         colony.getServerBuildingManager().addNewBuilding(hut, level);
         IMinecoloniesAPI.getInstance().getEventBus().post(new ColonyCreatedModEvent(colony));
+        final IBuilding townHall = colony.getServerBuildingManager().getBuilding(site);
+        if (settings.mode().isSandbox() && townHall != null)
+        {
+            RtsSandbox.buildInstantly(townHall, player);
+        }
 
         level.setDefaultSpawnPos(site.above(), 0.0F);
         data.markFounded(colony.getID());
