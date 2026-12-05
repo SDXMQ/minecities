@@ -114,6 +114,10 @@ public final class RtsCameraController
     private static double smoothedGroundY = 64.0D;
     private static int preserveHotbarSlot = -1;
     private static int preserveHotbarTicks = 0;
+    private static boolean manualFirstPersonOverride = false;
+    @Nullable
+    private static net.minecraft.world.level.Level lastClientLevelRef = null;
+    private static int anchorSyncTickCounter = 0;
 
     private RtsCameraController()
     {
@@ -415,54 +419,121 @@ public final class RtsCameraController
         return isDragging && dragThresholdExceeded;
     }
 
-    public static void toggleRtsMode(@NotNull final Minecraft mc)
+    public static boolean isManualFirstPersonOverride()
+    {
+        return manualFirstPersonOverride;
+    }
+
+    public static void resetWorldSessionState()
+    {
+        active = false;
+        manualFirstPersonOverride = false;
+        lastClientLevelRef = null;
+        anchorSyncTickCounter = 0;
+        resetDragState();
+        middleMouseDown = false;
+        hoveredBlockPos = null;
+        hoveredBuildingPos = null;
+        selectedCitizenEntityIds.clear();
+        preserveHotbarTicks = 0;
+    }
+
+    public static void activateRtsMode(@NotNull final Minecraft mc, final boolean showBanner)
     {
         if (mc.player == null)
         {
-            active = false;
-            resetDragState();
-            middleMouseDown = false;
+            resetWorldSessionState();
             return;
         }
 
-        active = !active;
+        active = true;
+        manualFirstPersonOverride = false;
         resetDragState();
         middleMouseDown = false;
         hoveredBlockPos = null;
         hoveredBuildingPos = null;
         preserveHotbarTicks = 0;
 
-        if (active)
+        final Vec3 playerPos = mc.player.position();
+        altitude = clampAltitude(altitude);
+        pitch = clampPitch(pitch);
+        yaw = mc.player.getYRot();
+        pivotFocusX = playerPos.x;
+        pivotFocusZ = playerPos.z;
+        smoothedGroundY = samplePivotGroundY(mc, pivotFocusX, pivotFocusZ, playerPos.y);
+        cameraPos = computeInitialCameraPos(
+            new Vec3(pivotFocusX, smoothedGroundY, pivotFocusZ),
+            yaw,
+            pitch,
+            altitude
+        );
+        mc.player.setDeltaMovement(0.0D, mc.player.getDeltaMovement().y, 0.0D);
+        mc.mouseHandler.releaseMouse();
+        lastMouseX = mc.mouseHandler.xpos();
+        lastMouseY = mc.mouseHandler.ypos();
+        if (showBanner)
         {
-            final Vec3 playerPos = mc.player.position();
-            altitude = clampAltitude(altitude);
-            pitch = clampPitch(pitch);
-            yaw = mc.player.getYRot();
-            pivotFocusX = playerPos.x;
-            pivotFocusZ = playerPos.z;
-            smoothedGroundY = samplePivotGroundY(mc, pivotFocusX, pivotFocusZ, playerPos.y);
-            cameraPos = computeInitialCameraPos(
-                new Vec3(pivotFocusX, smoothedGroundY, pivotFocusZ),
-                yaw,
-                pitch,
-                altitude
-            );
-            mc.player.setDeltaMovement(0.0D, mc.player.getDeltaMovement().y, 0.0D);
-            mc.mouseHandler.releaseMouse();
-            lastMouseX = mc.mouseHandler.xpos();
-            lastMouseY = mc.mouseHandler.ypos();
             mc.gui.setOverlayMessage(
                 Component.literal("[RTS 모드] WASD:이동 | 휠:줌 | 중클릭:회전 | 좌드래그:구역(" + getActivePlacementMode().getDisplayName() + ") | 우클릭:관리"),
                 false
             );
         }
+    }
+
+    public static void focusOnColonyCenter(@NotNull final Minecraft mc)
+    {
+        if (mc.player == null || mc.level == null)
+        {
+            return;
+        }
+        if (!active)
+        {
+            activateRtsMode(mc, false);
+        }
+
+        final com.minecolonies.api.colony.IColonyView colonyView = RtsInteractionBridge.getActiveClientColonyView(mc);
+        final BlockPos center = (colonyView != null && colonyView.getCenter() != null)
+            ? colonyView.getCenter()
+            : mc.player.blockPosition();
+
+        pivotFocusX = center.getX() + 0.5D;
+        pivotFocusZ = center.getZ() + 0.5D;
+        smoothedGroundY = samplePivotGroundY(mc, pivotFocusX, pivotFocusZ, center.getY());
+        cameraPos = computeInitialCameraPos(
+            new Vec3(pivotFocusX, smoothedGroundY, pivotFocusZ),
+            yaw,
+            pitch,
+            altitude
+        );
+        mc.gui.setOverlayMessage(Component.literal("[RTS] 시청 / 도시 중심지로 카메라를 이동했습니다."), false);
+    }
+
+    public static void toggleRtsMode(@NotNull final Minecraft mc)
+    {
+        if (mc.player == null)
+        {
+            resetWorldSessionState();
+            return;
+        }
+
+        if (!active)
+        {
+            activateRtsMode(mc, true);
+        }
         else
         {
+            active = false;
+            manualFirstPersonOverride = true;
+            resetDragState();
+            middleMouseDown = false;
+            hoveredBlockPos = null;
+            hoveredBuildingPos = null;
+            preserveHotbarTicks = 0;
             if (mc.screen == null)
             {
                 mc.mouseHandler.grabMouse();
             }
-            mc.gui.setOverlayMessage(Component.literal("[1인칭 기본 시점 복귀]"), false);
+            mc.gui.setOverlayMessage(Component.literal("[1인칭 긴급 점검 시점 (F4로 RTS 복귀)]"), false);
         }
     }
 
@@ -536,10 +607,22 @@ public final class RtsCameraController
         final Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null)
         {
+            resetWorldSessionState();
+            return;
+        }
+
+        if (mc.level != lastClientLevelRef)
+        {
+            lastClientLevelRef = mc.level;
+            manualFirstPersonOverride = false;
             active = false;
+            anchorSyncTickCounter = 0;
             resetDragState();
             middleMouseDown = false;
-            return;
+            hoveredBlockPos = null;
+            hoveredBuildingPos = null;
+            selectedCitizenEntityIds.clear();
+            preserveHotbarTicks = 0;
         }
 
         while (RtsKeyMappings.TOGGLE_RTS_CAMERA.get().consumeClick())
@@ -547,10 +630,27 @@ public final class RtsCameraController
             toggleRtsMode(mc);
         }
 
+        if (!active && !manualFirstPersonOverride)
+        {
+            activateRtsMode(mc, true);
+        }
+
         if (!active)
         {
             preserveHotbarTicks = 0;
             return;
+        }
+
+        anchorSyncTickCounter++;
+        if (anchorSyncTickCounter >= 20)
+        {
+            anchorSyncTickCounter = 0;
+            final BlockPos anchorPos = new BlockPos(
+                net.minecraft.util.Mth.floor(pivotFocusX),
+                net.minecraft.util.Mth.floor(smoothedGroundY),
+                net.minecraft.util.Mth.floor(pivotFocusZ)
+            );
+            RtsInteractionBridge.syncCameraAnchorToServer(anchorPos);
         }
 
         if (preserveHotbarTicks > 0 && preserveHotbarSlot >= 0 && preserveHotbarSlot < 9)
@@ -989,6 +1089,15 @@ public final class RtsCameraController
                     Component.literal("[RTS] 선택된 시민: " + selectedCitizenEntityIds.size() + "명"),
                     false
                 );
+            }
+            return;
+        }
+
+        if (RtsInteractionBridge.isColonyUnfounded(mc))
+        {
+            if (clickPos != null)
+            {
+                RtsInteractionBridge.requestFoundColonyAt(mc, clickPos);
             }
             return;
         }

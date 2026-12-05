@@ -120,6 +120,12 @@ public final class RtsResourceAggregator
     /**
      * Called from {@code FMLEventHandler#onWorldTick} on the server side.
      */
+    public static final String CMD_FOUND_COLONY_PREFIX = "__RTS_FOUND__:";
+    public static final String CMD_SYNC_CAMERA_ANCHOR = "__RTS_ANCHOR__";
+
+    /**
+     * Server-side world tick hook: periodically applies colony road speed boosts and syncs HUD snapshots.
+     */
     public static void onWorldTick(@NotNull final TickEvent.LevelTickEvent event)
     {
         if (event.level.isClientSide || event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel serverLevel))
@@ -140,8 +146,66 @@ public final class RtsResourceAggregator
 
         for (final ServerPlayer player : serverLevel.players())
         {
+            maintainRtsPlayerState(player);
             syncPlayerColonySnapshot(serverLevel, player);
         }
+    }
+
+    /**
+     * Keeps RTS players invulnerable, airborne-capable, and fed so survival mechanics never interrupt command mode.
+     */
+    public static void maintainRtsPlayerState(@NotNull final ServerPlayer player)
+    {
+        boolean dirty = false;
+        if (!player.getAbilities().mayfly)
+        {
+            player.getAbilities().mayfly = true;
+            dirty = true;
+        }
+        if (!player.getAbilities().invulnerable)
+        {
+            player.getAbilities().invulnerable = true;
+            dirty = true;
+        }
+        if (!player.getAbilities().flying)
+        {
+            player.getAbilities().flying = true;
+            dirty = true;
+        }
+        if (dirty)
+        {
+            player.onUpdateAbilities();
+        }
+        player.fallDistance = 0.0F;
+        if (player.getFoodData().getFoodLevel() < 20)
+        {
+            player.getFoodData().setFoodLevel(20);
+        }
+    }
+
+    /**
+     * Moves the server-side player anchor above the RTS camera focus to keep chunks and colony subscriptions active.
+     */
+    public static void syncPlayerAnchorPosition(
+        @NotNull final ServerLevel level,
+        @NotNull final ServerPlayer player,
+        @NotNull final BlockPos focusPos)
+    {
+        maintainRtsPlayerState(player);
+        final double dx = player.getX() - (focusPos.getX() + 0.5D);
+        final double dz = player.getZ() - (focusPos.getZ() + 0.5D);
+        if ((dx * dx + dz * dz) <= 64.0D)
+        {
+            return;
+        }
+
+        final int anchorY = net.minecraft.util.Mth.clamp(
+            focusPos.getY() + 18,
+            level.getMinBuildHeight() + 4,
+            level.getMaxBuildHeight() - 4
+        );
+        player.fallDistance = 0.0F;
+        player.teleportTo(level, focusPos.getX() + 0.5D, anchorY, focusPos.getZ() + 0.5D, player.getYRot(), player.getXRot());
     }
 
     /**
@@ -503,8 +567,15 @@ public final class RtsResourceAggregator
 
         if (colony == null)
         {
+            if (!deleteMode
+                && foundColonyAtOnServer(level, player, centerPos, null) != null
+                && resolveColonyForPosition(level, centerPos, player) != null)
+            {
+                handleZoneActionOnServer(player, rawStart, rawEnd, zoneType, false, requestedPlacementMode);
+                return;
+            }
             player.displayClientMessage(
-                Component.literal("[RTS] 정착지(Colony)를 먼저 설립해야 구역을 지정할 수 있습니다. 시청(Town Hall)을 설치/우클릭하세요."),
+                Component.literal("[RTS] 정착지(Colony)를 먼저 설립해야 구역을 지정할 수 있습니다. 평지를 클릭하여 정착지를 설립하세요."),
                 true
             );
             return;
@@ -1127,6 +1198,196 @@ public final class RtsResourceAggregator
     /**
      * Handles an RTS citizen movement or job assignment command from the client.
      */
+    /**
+     * Founds a new MineColonies settlement at the clicked ground location with a Town Hall building.
+     */
+    @Nullable
+    public static IColony foundColonyAtOnServer(
+        @NotNull final ServerLevel level,
+        @NotNull final ServerPlayer player,
+        @NotNull final BlockPos targetPos,
+        @Nullable final String rawPayload)
+    {
+        IColony existing = resolveColonyForPosition(level, targetPos, player);
+        if (existing == null)
+        {
+            existing = IColonyManager.getInstance().getIColonyByOwner(level, player);
+        }
+        if (existing != null)
+        {
+            existing.getPackageManager().addCloseSubscriber(player);
+            existing.getPackageManager().addImportantColonyPlayer(player);
+            existing.getPackageManager().sendColonyViewPackets();
+            existing.getPackageManager().sendPermissionsPackets();
+            syncPlayerColonySnapshot(level, player);
+            return existing;
+        }
+
+        String stylePack = "Caledonia";
+        String cityName = "새 정착지";
+        if (rawPayload != null && !rawPayload.isBlank())
+        {
+            String payload = rawPayload;
+            if (payload.startsWith(CMD_FOUND_COLONY_PREFIX))
+            {
+                payload = payload.substring(CMD_FOUND_COLONY_PREFIX.length());
+            }
+            final String[] parts = payload.split("\\|", 2);
+            if (parts.length == 2)
+            {
+                if (!parts[0].trim().isEmpty())
+                {
+                    stylePack = parts[0].trim();
+                }
+                if (!parts[1].trim().isEmpty())
+                {
+                    cityName = parts[1].trim();
+                }
+            }
+            else if (!payload.trim().isEmpty())
+            {
+                cityName = payload.trim();
+            }
+        }
+
+        final BlockPos hutPos = findTownHallPlacementPos(level, targetPos);
+        if (hutPos == null || !WorldUtil.isBlockLoaded(level, hutPos))
+        {
+            player.displayClientMessage(
+                Component.literal("[RTS] 시청을 설립할 지형 청크가 아직 로드되지 않았습니다."),
+                true
+            );
+            return null;
+        }
+
+        if (IColonyManager.getInstance().getClosestIColony(level, hutPos) != null
+            && !IColonyManager.getInstance().isFarEnoughFromColonies(level, hutPos))
+        {
+            player.displayClientMessage(
+                Component.literal("[RTS] 다른 정착지와 너무 가까워 이 위치에 정착지를 설립할 수 없습니다."),
+                true
+            );
+            return null;
+        }
+
+        final com.minecolonies.api.blocks.AbstractBlockHut<?> townHallBlock =
+            com.minecolonies.api.blocks.ModBlocks.blockHutTownHall;
+        final com.ldtteam.structurize.blueprints.v1.Blueprint thBlueprint =
+            findLevelOneBlueprint(stylePack, townHallBlock, "townhall");
+        final String effectivePack = (thBlueprint != null && thBlueprint.getPackName() != null && !thBlueprint.getPackName().isEmpty())
+            ? thBlueprint.getPackName()
+            : stylePack;
+        final com.ldtteam.structurize.storage.StructurePackMeta packMeta =
+            com.ldtteam.structurize.storage.StructurePacks.getStructurePack(effectivePack);
+
+        String blueprintPath = null;
+        if (thBlueprint != null && packMeta != null && thBlueprint.getFilePath() != null && thBlueprint.getFileName() != null)
+        {
+            final String fileName = thBlueprint.getFileName().endsWith(".blueprint")
+                ? thBlueprint.getFileName()
+                : thBlueprint.getFileName() + ".blueprint";
+            final String subPath = packMeta.getSubPath(thBlueprint.getFilePath().resolve(fileName));
+            if (subPath != null && !subPath.isEmpty())
+            {
+                blueprintPath = normalizeBlueprintSubPath(subPath);
+            }
+        }
+        if (blueprintPath == null || blueprintPath.isEmpty())
+        {
+            blueprintPath = resolveFallbackBlueprintPath(effectivePack, "townhall");
+        }
+
+        final BlockState hutState = townHallBlock.defaultBlockState();
+        level.setBlockAndUpdate(hutPos, hutState);
+
+        final BlockEntity be = level.getBlockEntity(hutPos);
+        final AbstractTileEntityColonyBuilding buildingTe;
+        if (be instanceof AbstractTileEntityColonyBuilding castTe)
+        {
+            buildingTe = castTe;
+        }
+        else
+        {
+            buildingTe = new TileEntityColonyBuilding(MinecoloniesTileEntities.BUILDING.get(), hutPos, hutState);
+            level.setBlockEntity(buildingTe);
+        }
+        if (packMeta != null)
+        {
+            buildingTe.setStructurePack(packMeta);
+        }
+        buildingTe.setPackName(effectivePack);
+        buildingTe.setBlueprintPath(blueprintPath);
+
+        final IColony colony = IColonyManager.getInstance().createColony(level, hutPos, player, cityName, effectivePack);
+        if (colony == null)
+        {
+            player.displayClientMessage(
+                Component.literal("[RTS] 정착지 설립에 실패했습니다. 다른 지점을 클릭해 주세요."),
+                true
+            );
+            return null;
+        }
+
+        buildingTe.setColony(colony);
+        buildingTe.setChanged();
+        colony.getServerBuildingManager().addNewBuilding(buildingTe, level);
+
+        com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().post(
+            new com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent(colony)
+        );
+        colony.getPackageManager().addCloseSubscriber(player);
+        colony.getPackageManager().addImportantColonyPlayer(player);
+        colony.getPackageManager().sendColonyViewPackets();
+        colony.getPackageManager().sendPermissionsPackets();
+        syncPlayerColonySnapshot(level, player);
+
+        player.displayClientMessage(
+            Component.literal("[RTS] 정착지 '" + colony.getName() + "' 설립 완료! 이제 구역을 드래그해 도시를 건설하세요."),
+            false
+        );
+        return colony;
+    }
+
+    @Nullable
+    private static BlockPos findTownHallPlacementPos(@NotNull final ServerLevel level, @NotNull final BlockPos clickedPos)
+    {
+        final BlockPos above = clickedPos.above();
+        if (WorldUtil.isBlockLoaded(level, above)
+            && level.getBlockState(above).canBeReplaced()
+            && !level.getBlockState(clickedPos).isAir())
+        {
+            return above;
+        }
+        if (WorldUtil.isBlockLoaded(level, clickedPos)
+            && level.getBlockState(clickedPos).canBeReplaced()
+            && !level.getBlockState(clickedPos.below()).isAir())
+        {
+            return clickedPos;
+        }
+
+        for (int radius = 0; radius <= 2; radius++)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                for (int dz = -radius; dz <= radius; dz++)
+                {
+                    for (int dy = 2; dy >= -2; dy--)
+                    {
+                        final BlockPos candidate = clickedPos.offset(dx, dy, dz);
+                        if (WorldUtil.isBlockLoaded(level, candidate)
+                            && level.getBlockState(candidate).canBeReplaced()
+                            && !level.getBlockState(candidate.below()).canBeReplaced()
+                            && !level.getBlockState(candidate.below()).isAir())
+                        {
+                            return candidate;
+                        }
+                    }
+                }
+            }
+        }
+        return above;
+    }
+
     public static void handleCitizenCommandOnServer(
         @NotNull final ServerPlayer player,
         final int colonyId,
@@ -1136,6 +1397,24 @@ public final class RtsResourceAggregator
     {
         if (!(player.level() instanceof ServerLevel level))
         {
+            return;
+        }
+
+        if (CMD_SYNC_CAMERA_ANCHOR.equals(jobId))
+        {
+            if (targetPos != null)
+            {
+                syncPlayerAnchorPosition(level, player, targetPos);
+            }
+            return;
+        }
+
+        if (jobId != null && jobId.startsWith(CMD_FOUND_COLONY_PREFIX))
+        {
+            if (targetPos != null)
+            {
+                foundColonyAtOnServer(level, player, targetPos, jobId.substring(CMD_FOUND_COLONY_PREFIX.length()));
+            }
             return;
         }
 

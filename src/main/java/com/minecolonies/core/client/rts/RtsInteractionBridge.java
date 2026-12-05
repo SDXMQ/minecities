@@ -30,8 +30,8 @@ import com.minecolonies.core.rts.RtsZoneType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import com.minecolonies.core.client.rts.screen.RtsWorldPipeline;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
@@ -206,41 +206,49 @@ public final class RtsInteractionBridge
         {
         }
 
-        boolean missingHutInSurvival = false;
         if (hutBlock != null)
         {
             final ItemStack hutStack = new ItemStack(hutBlock);
             Network.getNetwork().sendToServer(new SwitchBuildingWithToolMessage(hutStack));
-            if (!mc.player.isCreative() && !playerHasItem(mc, hutBlock.asItem()))
-            {
-                missingHutInSurvival = true;
-            }
         }
 
         window.open();
-        final String hint = missingHutInSurvival
-            ? " (서바이벌 배치 시 해당 오두막 아이템 필요)"
-            : "";
         mc.gui.setOverlayMessage(
-            Component.literal("[RTS 방식 B] " + zoneType.getDisplayName() + " 청사진 상세 배치 창 열기" + hint),
+            Component.literal("[RTS 방식 B] " + zoneType.getDisplayName() + " 청사진 상세 배치 창 열기"),
             false
         );
     }
 
-    private static boolean playerHasItem(@NotNull final Minecraft mc, @NotNull final Item item)
+    public static boolean isColonyUnfounded(@NotNull final Minecraft mc)
     {
-        if (mc.player == null)
+        final IColonyView colonyView = getActiveClientColonyView(mc);
+        final RtsResourceAggregator.ColonySnapshot snap = RtsResourceAggregator.getClientSnapshot();
+        return colonyView == null && snap.colonyId() <= 0;
+    }
+
+    public static void requestFoundColonyAt(@NotNull final Minecraft mc, @NotNull final BlockPos pos)
+    {
+        final String jobPayload = RtsWorldPipeline.formatFoundingCommandJobId(
+            RtsWorldPipeline.getActiveCityName(),
+            RtsWorldPipeline.getActiveStylePack()
+        );
+        Network.getNetwork().sendToServer(
+            new RtsCitizenCommandMessage(0, List.of(), pos, jobPayload)
+        );
+        if (mc.player != null)
         {
-            return false;
+            mc.gui.setOverlayMessage(
+                Component.literal("[RTS] 시청 건설 및 '" + RtsWorldPipeline.getActiveCityName() + "' 정착지 설립 중..."),
+                false
+            );
         }
-        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++)
-        {
-            if (mc.player.getInventory().getItem(i).is(item))
-            {
-                return true;
-            }
-        }
-        return false;
+    }
+
+    public static void syncCameraAnchorToServer(@NotNull final BlockPos focusPos)
+    {
+        Network.getNetwork().sendToServer(
+            new RtsCitizenCommandMessage(0, List.of(), focusPos, RtsWorldPipeline.CMD_SYNC_CAMERA_ANCHOR)
+        );
     }
 
     /**
@@ -374,6 +382,12 @@ public final class RtsInteractionBridge
 
         if (hitPos == null)
         {
+            return;
+        }
+
+        if (isColonyUnfounded(mc))
+        {
+            requestFoundColonyAt(mc, hitPos);
             return;
         }
 

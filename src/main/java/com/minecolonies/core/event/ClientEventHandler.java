@@ -142,9 +142,90 @@ public class ClientEventHandler
     public static void onRtsRenderGuiOverlayPre(@NotNull final net.minecraftforge.client.event.RenderGuiOverlayEvent.Pre event)
     {
         if (com.minecolonies.core.client.rts.RtsCameraController.isActive()
-            && net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.CROSSHAIR.id().equals(event.getOverlay().id()))
+            && com.minecolonies.core.client.rts.RtsTopBarOverlay.isVanillaOverlaySuppressed(event.getOverlay().id()))
         {
             event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRtsRenderPlayerPre(@NotNull final net.minecraftforge.client.event.RenderPlayerEvent.Pre event)
+    {
+        final net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (com.minecolonies.core.client.rts.RtsCameraController.isActive()
+            && mc.player != null
+            && event.getEntity() == mc.player)
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRtsScreenOpening(@NotNull final net.minecraftforge.client.event.ScreenEvent.Opening event)
+    {
+        final net.minecraft.client.gui.screens.Screen newScreen = event.getNewScreen();
+        if (newScreen instanceof net.minecraft.client.gui.screens.TitleScreen)
+        {
+            event.setNewScreen(new com.minecolonies.core.client.rts.screen.RtsTitleScreen());
+        }
+        else if (newScreen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen)
+        {
+            event.setNewScreen(new com.minecolonies.core.client.rts.screen.RtsCityManagerScreen(
+                new com.minecolonies.core.client.rts.screen.RtsTitleScreen()
+            ));
+        }
+        else if (newScreen instanceof net.minecraft.client.gui.screens.PauseScreen)
+        {
+            event.setNewScreen(new com.minecolonies.core.client.rts.screen.RtsPauseScreen());
+        }
+        else if (com.minecolonies.core.client.rts.RtsCameraController.isActive()
+            && (newScreen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                || newScreen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen))
+        {
+            event.setCanceled(true);
+            final net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.gui != null)
+            {
+                mc.gui.setOverlayMessage(
+                    net.minecraft.network.chat.Component.literal("[RTS] 도시 경영 시점에서는 개인 인벤토리 대신 하단 구역 툴바를 사용합니다."),
+                    false
+                );
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRtsScreenInitPost(@NotNull final net.minecraftforge.client.event.ScreenEvent.Init.Post event)
+    {
+        if (!(event.getScreen() instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen createScreen))
+        {
+            return;
+        }
+        if (!com.minecolonies.core.client.rts.screen.RtsWorldPipeline.consumePendingAutoCreate())
+        {
+            return;
+        }
+
+        final net.minecraft.client.gui.screens.worldselection.WorldCreationUiState uiState = createScreen.getUiState();
+        uiState.setName(com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingCityName());
+        uiState.setGameMode(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode.CREATIVE);
+        uiState.setAllowCheats(true);
+        final String seed = com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingSeed();
+        if (!seed.isEmpty())
+        {
+            uiState.setSeed(seed);
+        }
+        uiState.onChanged();
+
+        final String createLabel = net.minecraft.network.chat.Component.translatable("selectWorld.create").getString();
+        for (final net.minecraft.client.gui.components.events.GuiEventListener listener : event.getListenersList())
+        {
+            if (listener instanceof net.minecraft.client.gui.components.Button button
+                && createLabel.equals(button.getMessage().getString()))
+            {
+                button.onPress();
+                break;
+            }
         }
     }
 

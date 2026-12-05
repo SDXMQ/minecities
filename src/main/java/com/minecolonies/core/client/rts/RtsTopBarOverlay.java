@@ -507,7 +507,7 @@ public final class RtsTopBarOverlay
 
         if (colonyView == null && snap.colonyId() <= 0)
         {
-            bannerText = "§e⚠ 정착지 미설립: 시청(Town Hall) 블록 설치 후 우클릭하여 정착지를 설립하세요";
+            bannerText = "§e✦ 정착지 설립 대기: 원하는 평지를 클릭(좌/우클릭)하거나 구역을 드래그하면 시청(Town Hall)이 건설됩니다";
             bgColor = 0xCC2C1A0B;
             borderColor = 0xFFD4882A;
         }
@@ -645,5 +645,31 @@ public final class RtsTopBarOverlay
                 textColor
             );
         }
+    }
+
+    /**
+     * Returns true when a vanilla HUD overlay should be hidden while RTS mode is active.
+     */
+    public static boolean isVanillaOverlaySuppressed(@Nullable final net.minecraft.resources.ResourceLocation overlayId)
+    {
+        if (overlayId == null || !"minecraft".equals(overlayId.getNamespace()))
+        {
+            return false;
+        }
+        return switch (overlayId.getPath())
+        {
+            case "crosshair",
+                 "hotbar",
+                 "player_health",
+                 "armor_level",
+                 "food_level",
+                 "air_level",
+                 "mount_health",
+                 "experience_bar",
+                 "jump_bar",
+                 "item_name",
+                 "potion_icons" -> true;
+            default -> false;
+        };
     }
 }

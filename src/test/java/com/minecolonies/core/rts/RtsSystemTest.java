@@ -48,7 +48,7 @@ public class RtsSystemTest
     {
         final RtsSystemTest suite = new RtsSystemTest();
         suite.runAllTests();
-        System.out.println("=== ALL RTS SYSTEM TESTS PASSED (15/15) ===");
+        System.out.println("=== ALL RTS SYSTEM TESTS PASSED (16/16) ===");
     }
 
     public void runAllTests()
@@ -72,6 +72,58 @@ public class RtsSystemTest
         testRtsBlueprintPathResolutionAndNormalization();
         testRtsCameraCenteringAndDragThreshold();
         testRtsToolbarLayoutBoundsAndHitTesting();
+        testRtsStandalonePipelineAndOverlaySuppression();
+    }
+
+    private static void testRtsStandalonePipelineAndOverlaySuppression()
+    {
+        System.out.println("[TEST 16] RTS Standalone Pipeline State & Vanilla Overlay Suppression");
+
+        com.minecolonies.core.client.rts.screen.RtsWorldPipeline.resetAll();
+        assertTrue(!com.minecolonies.core.client.rts.screen.RtsWorldPipeline.hasPendingAutoCreate());
+
+        com.minecolonies.core.client.rts.screen.RtsWorldPipeline.prepareNewCityRequest("뉴 서울", "Nordic", "777");
+        assertTrue(com.minecolonies.core.client.rts.screen.RtsWorldPipeline.hasPendingAutoCreate());
+        assertEquals("뉴 서울", com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingCityName());
+        assertEquals("Nordic", com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingStylePack());
+        assertEquals("777", com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingSeed());
+        assertTrue(com.minecolonies.core.client.rts.screen.RtsWorldPipeline.consumePendingAutoCreate());
+        assertTrue(!com.minecolonies.core.client.rts.screen.RtsWorldPipeline.consumePendingAutoCreate());
+
+        com.minecolonies.core.client.rts.screen.RtsWorldPipeline.prepareNewCityRequest("   ", "", null);
+        assertEquals(
+            com.minecolonies.core.client.rts.screen.RtsWorldPipeline.DEFAULT_CITY_NAME,
+            com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingCityName()
+        );
+        assertEquals(
+            com.minecolonies.core.client.rts.screen.RtsWorldPipeline.DEFAULT_STYLE_PACK,
+            com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingStylePack()
+        );
+        assertEquals("", com.minecolonies.core.client.rts.screen.RtsWorldPipeline.getPendingSeed());
+        com.minecolonies.core.client.rts.screen.RtsWorldPipeline.clearPendingAutoCreate();
+
+        final String jobId = com.minecolonies.core.client.rts.screen.RtsWorldPipeline.formatFoundingCommandJobId(
+            "아발론|시티",
+            "Medieval Oak"
+        );
+        assertTrue(jobId.startsWith(RtsResourceAggregator.CMD_FOUND_COLONY_PREFIX));
+        assertEquals("__RTS_FOUND__:Medieval Oak|아발론 시티", jobId);
+
+        final String oversizedJobId = com.minecolonies.core.client.rts.screen.RtsWorldPipeline.formatFoundingCommandJobId(
+            "가".repeat(100),
+            "나".repeat(100)
+        );
+        assertTrue(oversizedJobId.length() <= 128);
+
+        assertTrue(RtsTopBarOverlay.isVanillaOverlaySuppressed(new net.minecraft.resources.ResourceLocation("minecraft", "crosshair")));
+        assertTrue(RtsTopBarOverlay.isVanillaOverlaySuppressed(new net.minecraft.resources.ResourceLocation("minecraft", "hotbar")));
+        assertTrue(RtsTopBarOverlay.isVanillaOverlaySuppressed(new net.minecraft.resources.ResourceLocation("minecraft", "player_health")));
+        assertTrue(RtsTopBarOverlay.isVanillaOverlaySuppressed(new net.minecraft.resources.ResourceLocation("minecraft", "food_level")));
+        assertTrue(RtsTopBarOverlay.isVanillaOverlaySuppressed(new net.minecraft.resources.ResourceLocation("minecraft", "experience_bar")));
+        assertTrue(!RtsTopBarOverlay.isVanillaOverlaySuppressed(new net.minecraft.resources.ResourceLocation("minecraft", "chat_panel")));
+        assertTrue(!RtsTopBarOverlay.isVanillaOverlaySuppressed(null));
+
+        System.out.println("  -> PASS");
     }
 
     public void testRtsZoneTypeCyclingAndMetadata()
