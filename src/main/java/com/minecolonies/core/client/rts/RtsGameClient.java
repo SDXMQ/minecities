@@ -1,6 +1,10 @@
 package com.minecolonies.core.client.rts;
 
+import com.minecolonies.core.Network;
+import com.minecolonies.core.network.messages.server.RtsGameSpeedMessage;
 import com.minecolonies.core.rts.RtsGameMode;
+import com.minecolonies.core.rts.RtsGameSpeed;
+import net.minecraft.network.chat.Component;
 import com.minecolonies.core.rts.RtsGameSettings;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
@@ -13,6 +17,7 @@ public final class RtsGameClient
 {
     @Nullable
     private static RtsGameSettings settings;
+    private static int             speed = 1;
 
     private RtsGameClient()
     {
@@ -62,9 +67,35 @@ public final class RtsGameClient
         return settings != null;
     }
 
+    public static int speed()
+    {
+        return speed;
+    }
+
+    /**
+     * Sets the city game's speed (1x to 3x) and tells the server.
+     */
+    public static void setSpeed(@NotNull final Minecraft mc, final int requested)
+    {
+        if (!isCityGame())
+        {
+            return;
+        }
+        speed = Math.max(1, Math.min(RtsGameSpeed.MAX_SPEED, requested));
+        Network.getNetwork().sendToServer(new RtsGameSpeedMessage(speed));
+        mc.gui.setOverlayMessage(Component.translatable("minecolonies.rts.speed.changed", speed), false);
+        RtsActions.playUiSound();
+    }
+
+    public static void cycleSpeed(@NotNull final Minecraft mc)
+    {
+        setSpeed(mc, speed % RtsGameSpeed.MAX_SPEED + 1);
+    }
+
     public static void reset()
     {
         settings = null;
+        speed = 1;
         RtsTutorial.reset();
     }
 }

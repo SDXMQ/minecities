@@ -286,6 +286,7 @@ public class NetworkChannel
         registerMessage(++idx, RtsClaimMilestoneMessage.class, RtsClaimMilestoneMessage::new);
         registerMessage(++idx, RtsGameStateMessage.class, RtsGameStateMessage::new);
         registerMessage(++idx, RtsTutorialProgressMessage.class, RtsTutorialProgressMessage::new);
+        registerMessage(++idx, RtsGameSpeedMessage.class, RtsGameSpeedMessage::new);
     }
 
     private void setupInternalMessages()

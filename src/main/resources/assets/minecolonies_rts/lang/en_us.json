@@ -258,5 +258,9 @@
   "minecolonies.rts.milestone.happy_colony.hint": "Homes, jobs, food and safety raise happiness.",
   "minecolonies.rts.milestone.town_hall_2.hint": "Shift+right-click the town hall to order an upgrade.",
   "minecolonies.rts.milestone.population_20.hint": "Add more residential zones.",
-  "minecolonies.rts.milestone.town_hall_3.hint": "Upgrade the builder's hut too so it can build bigger buildings."
+  "minecolonies.rts.milestone.town_hall_3.hint": "Upgrade the builder's hut too so it can build bigger buildings.",
+  "key.minecolonies.rts.cycle_speed": "Change game speed",
+  "minecolonies.rts.speed.changed": "Game speed %s×",
+  "minecolonies.rts.hud.speed": "Game speed",
+  "minecolonies.rts.hud.speed.desc": "Click or press %s to switch between 1×, 2× and 3×"
 }

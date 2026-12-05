@@ -258,5 +258,9 @@
   "minecolonies.rts.milestone.happy_colony.hint": "집, 일자리, 음식, 안전이 행복도를 올려요.",
   "minecolonies.rts.milestone.town_hall_2.hint": "시청을 Shift+우클릭해 업그레이드를 맡기세요.",
   "minecolonies.rts.milestone.population_20.hint": "주거 구역을 더 늘려 보세요.",
-  "minecolonies.rts.milestone.town_hall_3.hint": "건축가 오두막도 업그레이드해야 더 큰 건물을 지을 수 있어요."
+  "minecolonies.rts.milestone.town_hall_3.hint": "건축가 오두막도 업그레이드해야 더 큰 건물을 지을 수 있어요.",
+  "key.minecolonies.rts.cycle_speed": "게임 속도 바꾸기",
+  "minecolonies.rts.speed.changed": "게임 속도 %s×",
+  "minecolonies.rts.hud.speed": "게임 속도",
+  "minecolonies.rts.hud.speed.desc": "클릭하거나 %s 키로 1×·2×·3×를 바꿔요"
 }

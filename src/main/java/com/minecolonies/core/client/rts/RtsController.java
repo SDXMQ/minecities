@@ -398,6 +398,10 @@ public final class RtsController
         {
             focusNextIdleCitizen(mc);
         }
+        while (RtsKeyMappings.CYCLE_SPEED.get().consumeClick())
+        {
+            RtsGameClient.cycleSpeed(mc);
+        }
         while (RtsKeyMappings.TOGGLE_HELP.get().consumeClick())
         {
             helpVisible = !helpVisible;

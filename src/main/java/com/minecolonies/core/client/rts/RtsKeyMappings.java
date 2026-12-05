@@ -31,6 +31,7 @@ public final class RtsKeyMappings
     public static final Lazy<KeyMapping> FOCUS_TOWN_HALL       = key("focus_town_hall", GLFW.GLFW_KEY_V);
     public static final Lazy<KeyMapping> TOGGLE_HELP           = key("toggle_help", GLFW.GLFW_KEY_H);
     public static final Lazy<KeyMapping> FIND_IDLE_CITIZEN     = key("find_idle", GLFW.GLFW_KEY_PERIOD);
+    public static final Lazy<KeyMapping> CYCLE_SPEED           = key("cycle_speed", GLFW.GLFW_KEY_F);
     public static final Lazy<KeyMapping> UNDO                  = Lazy.of(() -> new KeyMapping(
       "key.minecolonies.rts.undo",
       RtsContext.INSTANCE,
@@ -84,6 +85,7 @@ public final class RtsKeyMappings
           FOCUS_TOWN_HALL,
           TOGGLE_HELP,
           FIND_IDLE_CITIZEN,
+          CYCLE_SPEED,
           UNDO);
     }
 

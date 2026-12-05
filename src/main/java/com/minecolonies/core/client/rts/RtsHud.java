@@ -1,5 +1,6 @@
 package com.minecolonies.core.client.rts;
 
+import com.minecolonies.core.rts.RtsGameSpeed;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.core.rts.RtsColonySnapshot;
@@ -179,6 +180,10 @@ public final class RtsHud
         graphics.fill(0, 0, width, BAR_HEIGHT, COLOR_BAR);
         graphics.fill(0, BAR_HEIGHT, width, BAR_HEIGHT + 1, 0x60FFFFFF);
         hitAreas.add(new HitArea(0, 0, width, BAR_HEIGHT + 1, null, List.of()));
+        if (RtsGameClient.isCityGame())
+        {
+            renderSpeedButtons(graphics, font, width);
+        }
 
         final int textY = (BAR_HEIGHT - font.lineHeight) / 2 + 1;
         int x = PANEL_PADDING;
@@ -207,6 +212,29 @@ public final class RtsHud
         x = renderResource(graphics, font, x, new ItemStack(Items.IRON_INGOT), res.minerals(), trend.minerals(), "minerals");
         renderStat(graphics, font, x, new ItemStack(Items.IRON_PICKAXE), Component.literal(Integer.toString(snapshot.pendingWorkOrders())), COLOR_TEXT, 0,
           List.of(Component.translatable("minecolonies.rts.hud.work_orders")));
+    }
+
+    /**
+     * 1x / 2x / 3x game speed switches at the right end of the top bar.
+     */
+    private static void renderSpeedButtons(@NotNull final GuiGraphics graphics, @NotNull final Font font, final int width)
+    {
+        final int segment = 18;
+        final int y = 2;
+        final int h = BAR_HEIGHT - 4;
+        int x = width - PANEL_PADDING - segment * RtsGameSpeed.MAX_SPEED;
+        final List<Component> tooltip = List.of(Component.translatable("minecolonies.rts.hud.speed"),
+          Component.translatable("minecolonies.rts.hud.speed.desc", keyHint(RtsKeyMappings.CYCLE_SPEED.get())).withStyle(ChatFormatting.GRAY));
+        for (int speed = 1; speed <= RtsGameSpeed.MAX_SPEED; speed++)
+        {
+            final boolean active = RtsGameClient.speed() == speed;
+            graphics.fill(x, y, x + segment - 1, y + h, active ? 0xC0E6B84C : 0x60FFFFFF);
+            final String label = speed + "×";
+            graphics.drawString(font, label, x + (segment - 1 - font.width(label)) / 2, y + (h - font.lineHeight) / 2 + 1, active ? 0xFF1A1A1A : COLOR_TEXT, false);
+            final int chosen = speed;
+            hitAreas.add(new HitArea(x, y, segment - 1, h, mc -> RtsGameClient.setSpeed(mc, chosen), tooltip));
+            x += segment;
+        }
     }
 
     @NotNull
