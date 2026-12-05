@@ -13,6 +13,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -43,6 +44,7 @@ public final class RtsHud
     private static final int MAX_BUTTON_W   = 42;
     private static final int PANEL_PADDING  = 5;
     private static final int GOAL_PANEL_W   = 156;
+    private static final int TUTORIAL_PANEL_W = 190;
     private static final int BOTTOM_MARGIN  = 4;
 
     /**
@@ -144,12 +146,19 @@ public final class RtsHud
         renderTopBar(graphics, font, snapshot, width);
         if (snapshot.hasColony())
         {
-            renderGoalPanel(graphics, font, snapshot.milestone(), width);
+            if (RtsGameClient.showsGoals())
+            {
+                renderGoalPanel(graphics, font, snapshot.milestone(), width);
+            }
             renderRaidBanner(graphics, font, snapshot, width);
         }
         else
         {
             renderNoColonyHint(graphics, font, width);
+        }
+        if (RtsTutorial.isActive())
+        {
+            renderTutorialPanel(graphics, font);
         }
         final int toolbarTop = renderToolbar(graphics, font, width, height);
         renderContextPanel(mc, graphics, font, width, toolbarTop);
@@ -270,7 +279,10 @@ public final class RtsHud
         final int x = width - GOAL_PANEL_W - PANEL_PADDING;
         final int y = BAR_HEIGHT + 4;
         final boolean claimable = milestone != null && progress.isComplete();
-        final int panelHeight = milestone == null ? 22 : claimable ? 50 : 36;
+        final List<FormattedCharSequence> hint = milestone != null && !claimable && RtsGameClient.showsHints()
+                                                   ? font.split(Component.translatable(milestone.translationKey() + ".hint"), GOAL_PANEL_W - 2 * PANEL_PADDING)
+                                                   : List.of();
+        final int panelHeight = milestone == null ? 22 : claimable ? 50 : 36 + (hint.isEmpty() ? 0 : 2 + hint.size() * (font.lineHeight + 1));
 
         graphics.fill(x, y, x + GOAL_PANEL_W, y + panelHeight, COLOR_PANEL);
         hitAreas.add(new HitArea(x, y, GOAL_PANEL_W, panelHeight, null, List.of()));
@@ -295,6 +307,13 @@ public final class RtsHud
         final String count = Math.min(progress.current(), progress.target()) + "/" + progress.target();
         graphics.drawString(font, count, x + GOAL_PANEL_W - PANEL_PADDING - font.width(count), y + 4, COLOR_MUTED, false);
 
+        int hintY = y + 36;
+        for (final FormattedCharSequence line : hint)
+        {
+            graphics.drawString(font, line, x + PANEL_PADDING, hintY, COLOR_MUTED, false);
+            hintY += font.lineHeight + 1;
+        }
+
         if (claimable)
         {
             final int bx = x + PANEL_PADDING;
@@ -315,6 +334,48 @@ public final class RtsHud
                 RtsActions.playUiSound();
             }, rewards));
         }
+    }
+
+    /**
+     * The current tutorial lesson, top left, with a skip button.
+     */
+    private static void renderTutorialPanel(@NotNull final GuiGraphics graphics, @NotNull final Font font)
+    {
+        final RtsTutorial.Step step = RtsTutorial.currentStep();
+        if (step == null)
+        {
+            return;
+        }
+        final int x = PANEL_PADDING;
+        final int y = BAR_HEIGHT + 4;
+        final int inner = TUTORIAL_PANEL_W - 2 * PANEL_PADDING;
+        final List<FormattedCharSequence> description = font.split(step.description(), inner);
+        final int panelHeight = 30 + description.size() * (font.lineHeight + 1) + 18;
+
+        graphics.fill(x, y, x + TUTORIAL_PANEL_W, y + panelHeight, COLOR_PANEL);
+        graphics.fill(x, y, x + 2, y + panelHeight, COLOR_GOLD);
+        hitAreas.add(new HitArea(x, y, TUTORIAL_PANEL_W, panelHeight, null, List.of()));
+
+        graphics.drawString(font, Component.translatable("minecolonies.rts.tutorial.title", RtsTutorial.stepNumber(), RtsTutorial.stepCount()),
+          x + PANEL_PADDING + 2, y + 4, COLOR_MUTED, false);
+        graphics.drawString(font, step.title(), x + PANEL_PADDING + 2, y + 15, COLOR_GOLD, true);
+        int lineY = y + 28;
+        for (final FormattedCharSequence line : description)
+        {
+            graphics.drawString(font, line, x + PANEL_PADDING + 2, lineY, COLOR_TEXT, false);
+            lineY += font.lineHeight + 1;
+        }
+
+        final Component skip = Component.translatable("minecolonies.rts.tutorial.skip");
+        final int skipW = font.width(skip) + 8;
+        final int skipX = x + TUTORIAL_PANEL_W - PANEL_PADDING - skipW;
+        final int skipY = y + panelHeight - 15;
+        graphics.fill(skipX, skipY, skipX + skipW, skipY + 12, COLOR_BUTTON);
+        graphics.drawString(font, skip, skipX + 4, skipY + 2, COLOR_MUTED, false);
+        hitAreas.add(new HitArea(skipX, skipY, skipW, 12, mc -> {
+            RtsTutorial.skip();
+            RtsActions.playUiSound();
+        }, List.of(Component.translatable("minecolonies.rts.tutorial.skip.tooltip"))));
     }
 
     private static void renderRaidBanner(@NotNull final GuiGraphics graphics, @NotNull final Font font, @NotNull final RtsColonySnapshot snapshot, final int width)

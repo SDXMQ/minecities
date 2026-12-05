@@ -132,7 +132,7 @@ public final class RtsCityGame
             data.markKitGiven();
         }
 
-        Network.getNetwork().sendToPlayer(new RtsGameStateMessage(settings), player);
+        Network.getNetwork().sendToPlayer(new RtsGameStateMessage(settings, data.tutorialStep()), player);
     }
 
     @Nullable

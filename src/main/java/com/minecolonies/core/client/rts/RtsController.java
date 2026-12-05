@@ -449,6 +449,7 @@ public final class RtsController
 
     public static void focusTownHall(@NotNull final Minecraft mc)
     {
+        RtsTutorial.onTownHallFocused();
         final IColonyView colony = RtsActions.managedColonyView(mc);
         if (colony != null && colony.getCenter() != null)
         {
@@ -743,6 +744,7 @@ public final class RtsController
             if (building != null)
             {
                 building.openGui(false);
+                RtsTutorial.onBuildingOpened();
             }
         }
     }

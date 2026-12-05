@@ -10,20 +10,22 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Server to client: this world is a city game with these settings.
+ * Server to client: this world is a city game with these settings and tutorial progress.
  */
 public class RtsGameStateMessage implements IMessage
 {
     @Nullable
     private RtsGameSettings settings;
+    private int             tutorialStep;
 
     public RtsGameStateMessage()
     {
     }
 
-    public RtsGameStateMessage(@NotNull final RtsGameSettings settings)
+    public RtsGameStateMessage(@NotNull final RtsGameSettings settings, final int tutorialStep)
     {
         this.settings = settings;
+        this.tutorialStep = tutorialStep;
     }
 
     @Override
@@ -34,12 +36,14 @@ public class RtsGameStateMessage implements IMessage
             throw new IllegalStateException("RtsGameStateMessage without settings");
         }
         settings.toBytes(buf);
+        buf.writeVarInt(tutorialStep);
     }
 
     @Override
     public void fromBytes(@NotNull final FriendlyByteBuf buf)
     {
         settings = RtsGameSettings.fromBytes(buf);
+        tutorialStep = buf.readVarInt();
     }
 
     @Nullable
@@ -54,7 +58,7 @@ public class RtsGameStateMessage implements IMessage
     {
         if (settings != null)
         {
-            RtsGameClient.accept(settings);
+            RtsGameClient.accept(settings, tutorialStep);
         }
     }
 }

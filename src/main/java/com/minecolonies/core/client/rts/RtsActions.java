@@ -133,6 +133,7 @@ public final class RtsActions
             {
                 building.openGui(false);
             }
+            RtsTutorial.onBuildingOpened();
             return;
         }
 

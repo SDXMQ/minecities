@@ -18,12 +18,14 @@ public class RtsGameSavedData extends SavedData
     private static final String TAG_FOUNDED     = "founded";
     private static final String TAG_KIT_GIVEN   = "kitGiven";
     private static final String TAG_COLONY_ID   = "colonyId";
+    private static final String TAG_TUTORIAL    = "tutorialStep";
 
     @Nullable
     private RtsGameSettings settings;
     private boolean         founded;
     private boolean         kitGiven;
     private int             colonyId;
+    private int             tutorialStep;
 
     @NotNull
     public static RtsGameSavedData get(@NotNull final MinecraftServer server)
@@ -42,6 +44,7 @@ public class RtsGameSavedData extends SavedData
         data.founded = tag.getBoolean(TAG_FOUNDED);
         data.kitGiven = tag.getBoolean(TAG_KIT_GIVEN);
         data.colonyId = tag.getInt(TAG_COLONY_ID);
+        data.tutorialStep = tag.getInt(TAG_TUTORIAL);
         return data;
     }
 
@@ -56,6 +59,7 @@ public class RtsGameSavedData extends SavedData
         tag.putBoolean(TAG_FOUNDED, founded);
         tag.putBoolean(TAG_KIT_GIVEN, kitGiven);
         tag.putInt(TAG_COLONY_ID, colonyId);
+        tag.putInt(TAG_TUTORIAL, tutorialStep);
         return tag;
     }
 
@@ -89,6 +93,26 @@ public class RtsGameSavedData extends SavedData
         this.founded = true;
         this.colonyId = colonyId;
         setDirty();
+    }
+
+    /**
+     * Number of finished tutorial lessons.
+     */
+    public int tutorialStep()
+    {
+        return tutorialStep;
+    }
+
+    /**
+     * Records tutorial progress; it never goes backwards.
+     */
+    public void advanceTutorial(final int step)
+    {
+        if (step > tutorialStep)
+        {
+            tutorialStep = step;
+            setDirty();
+        }
     }
 
     public boolean isKitGiven()

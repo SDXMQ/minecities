@@ -1,5 +1,6 @@
 package com.minecolonies.core.client.rts;
 
+import com.minecolonies.core.rts.RtsGameMode;
 import com.minecolonies.core.rts.RtsGameSettings;
 import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.NotNull;
@@ -20,10 +21,34 @@ public final class RtsGameClient
     /**
      * The server says this world is a city game: lock the strategy view.
      */
-    public static void accept(@NotNull final RtsGameSettings received)
+    public static void accept(@NotNull final RtsGameSettings received, final int tutorialStep)
     {
         settings = received;
         RtsController.lockActive(Minecraft.getInstance());
+        if (received.mode() == RtsGameMode.TUTORIAL)
+        {
+            RtsTutorial.start(tutorialStep);
+        }
+        else
+        {
+            RtsTutorial.reset();
+        }
+    }
+
+    /**
+     * Whether the goal campaign is part of this game. Plain RTS mode outside city games always shows it.
+     */
+    public static boolean showsGoals()
+    {
+        return settings == null || settings.mode().hasGoals();
+    }
+
+    /**
+     * Whether goals carry a hint line (city games with goals).
+     */
+    public static boolean showsHints()
+    {
+        return settings != null && settings.mode().hasGoals();
     }
 
     @Nullable
@@ -40,5 +65,6 @@ public final class RtsGameClient
     public static void reset()
     {
         settings = null;
+        RtsTutorial.reset();
     }
 }

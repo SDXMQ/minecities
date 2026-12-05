@@ -79,6 +79,7 @@ public final class RtsClientEvents
         else
         {
             RtsController.onTickEnd(mc);
+            RtsTutorial.tick(mc);
         }
     }
 
