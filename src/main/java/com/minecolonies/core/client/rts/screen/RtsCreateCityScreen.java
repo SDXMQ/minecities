@@ -1,156 +1,236 @@
 package com.minecolonies.core.client.rts.screen;
 
+import com.minecolonies.api.util.Log;
+import com.minecolonies.core.rts.RtsGameDifficulty;
+import com.minecolonies.core.rts.RtsGameMode;
+import com.minecolonies.core.rts.RtsGameSettings;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Single-form RTS city creation screen that skips vanilla world-creation tabs.
+ * New game setup: city name, game mode, difficulty, architectural style and an optional map seed.
  */
 public class RtsCreateCityScreen extends Screen
 {
-    private static final int CARD_WIDTH = 340;
-    private static final int CARD_HEIGHT = 236;
-    private static final int FIELD_WIDTH = 280;
+    private static final int PANEL_WIDTH = 440;
+    private static final int PAD         = 14;
+    private static final int FIELD_H     = 18;
+    private static final int MODE_CARD_H = 58;
+    private static final int BUTTON_H    = 20;
 
+    @Nullable
     private final Screen parent;
-    private EditBox cityNameBox;
-    private EditBox seedBox;
-    private Button styleButton;
-    private int styleIndex = 0;
 
-    public RtsCreateCityScreen(@NotNull final Screen parent)
+    private RtsGameMode       mode       = RtsGameMode.TUTORIAL;
+    private RtsGameDifficulty difficulty = RtsGameDifficulty.EASY;
+    private final List<String> styles    = new ArrayList<>();
+    private int                styleIndex;
+
+    private String nameText = "";
+    private String seedText = "";
+    @Nullable
+    private Component error;
+
+    private EditBox nameBox;
+    private EditBox seedBox;
+    private final List<RtsButton> modeButtons       = new ArrayList<>();
+    private final List<RtsButton> difficultyButtons = new ArrayList<>();
+
+    private int rowName;
+    private int rowMode;
+    private int rowDifficulty;
+    private int rowStyle;
+    private int rowActions;
+
+    public RtsCreateCityScreen(@Nullable final Screen parent)
     {
-        super(Component.literal("새 도시 건설"));
+        super(Component.translatable("minecolonies.rts.newgame.title"));
         this.parent = parent;
     }
 
     @Override
     protected void init()
     {
-        super.init();
+        if (styles.isEmpty())
+        {
+            styles.addAll(RtsCitySaves.stylePacks());
+        }
+        modeButtons.clear();
+        difficultyButtons.clear();
 
-        final int centerX = this.width / 2;
-        final int cardX = centerX - (CARD_WIDTH / 2);
-        final int cardY = Math.max(20, (this.height - CARD_HEIGHT) / 2);
-        final int fieldX = centerX - (FIELD_WIDTH / 2);
+        final int left = panelLeft() + PAD;
+        final int inner = PANEL_WIDTH - 2 * PAD;
+        int y = panelTop() + 34;
 
-        final String previousName = this.cityNameBox != null
-            ? this.cityNameBox.getValue()
-            : RtsWorldPipeline.DEFAULT_CITY_NAME;
-        final String previousSeed = this.seedBox != null
-            ? this.seedBox.getValue()
-            : "";
+        rowName = y;
+        nameBox = new EditBox(this.font, left + 6, y + 14, inner - 12, FIELD_H - 4, Component.translatable("minecolonies.rts.newgame.name"));
+        nameBox.setBordered(false);
+        nameBox.setMaxLength(32);
+        nameBox.setValue(nameText);
+        nameBox.setHint(Component.literal(RtsGameSettings.DEFAULT_CITY_NAME));
+        nameBox.setResponder(value -> nameText = value);
+        addRenderableWidget(nameBox);
+        y += 14 + FIELD_H + 10;
 
-        this.cityNameBox = new EditBox(
-            this.font,
-            fieldX,
-            cardY + 62,
-            FIELD_WIDTH,
-            20,
-            Component.literal("도시 이름")
-        );
-        this.cityNameBox.setMaxLength(48);
-        this.cityNameBox.setValue(previousName);
-        this.cityNameBox.setHint(Component.literal("예: 뉴 서울, 아발론"));
-        this.addRenderableWidget(this.cityNameBox);
-        this.setInitialFocus(this.cityNameBox);
+        rowMode = y;
+        y += 12;
+        final int modeW = (inner - 2 * 6) / 3;
+        int x = left;
+        for (final RtsGameMode option : RtsGameMode.values())
+        {
+            final RtsButton card = new RtsButton(x, y, modeW, MODE_CARD_H, option.displayName(), RtsButton.Style.SECONDARY, b -> {
+                mode = option;
+                if (option == RtsGameMode.TUTORIAL && difficulty == RtsGameDifficulty.HARD)
+                {
+                    difficulty = RtsGameDifficulty.EASY;
+                }
+                refreshSelection();
+            }).withSubtitle(option.description());
+            modeButtons.add(addRenderableWidget(card));
+            x += modeW + 6;
+        }
+        y += MODE_CARD_H + 10;
 
-        this.styleButton = this.addRenderableWidget(Button.builder(
-            styleLabel(),
-            btn -> {
-                this.styleIndex = (this.styleIndex + 1) % RtsWorldPipeline.AVAILABLE_STYLES.size();
-                btn.setMessage(styleLabel());
-            }
-        ).bounds(fieldX, cardY + 104, FIELD_WIDTH, 22).build());
+        rowDifficulty = y;
+        y += 12;
+        final int diffW = (inner - 2 * 6) / 3;
+        x = left;
+        for (final RtsGameDifficulty option : RtsGameDifficulty.values())
+        {
+            difficultyButtons.add(addRenderableWidget(new RtsButton(x, y, diffW, BUTTON_H, option.displayName(), RtsButton.Style.SECONDARY, b -> {
+                difficulty = option;
+                refreshSelection();
+            })));
+            x += diffW + 6;
+        }
+        y += BUTTON_H + 22;
 
-        this.seedBox = new EditBox(
-            this.font,
-            fieldX,
-            cardY + 148,
-            FIELD_WIDTH,
-            20,
-            Component.literal("지형 시드")
-        );
-        this.seedBox.setMaxLength(64);
-        this.seedBox.setValue(previousSeed);
-        this.seedBox.setHint(Component.literal("비워두면 무작위 지형 생성"));
-        this.addRenderableWidget(this.seedBox);
+        rowStyle = y;
+        final int half = (inner - 6) / 2;
+        addRenderableWidget(new RtsButton(left, y + 12, half, BUTTON_H, styleLabel(), RtsButton.Style.SECONDARY, b -> {
+            styleIndex = (styleIndex + 1) % styles.size();
+            b.setMessage(styleLabel());
+        }));
+        seedBox = new EditBox(this.font, left + half + 12, y + 12 + 6, half - 12, FIELD_H - 4, Component.translatable("minecolonies.rts.newgame.seed"));
+        seedBox.setBordered(false);
+        seedBox.setMaxLength(32);
+        seedBox.setValue(seedText);
+        seedBox.setHint(Component.translatable("minecolonies.rts.newgame.seed.hint"));
+        seedBox.setResponder(value -> seedText = value);
+        addRenderableWidget(seedBox);
+        y += 12 + BUTTON_H + 16;
 
-        final int halfBtnW = (FIELD_WIDTH - 8) / 2;
-        this.addRenderableWidget(Button.builder(
-            Component.literal("도시 생성 및 시작"),
-            btn -> createAndStartCity()
-        ).bounds(fieldX, cardY + 188, halfBtnW, 22).build());
+        rowActions = y;
+        addRenderableWidget(new RtsButton(left, y, 110, BUTTON_H + 2, Component.translatable("minecolonies.rts.common.back"), RtsButton.Style.SECONDARY, b -> onClose()));
+        addRenderableWidget(new RtsButton(left + inner - 200, y, 200, BUTTON_H + 2, Component.translatable("minecolonies.rts.newgame.start"), RtsButton.Style.PRIMARY, b -> start()));
 
-        this.addRenderableWidget(Button.builder(
-            Component.literal("뒤로 가기"),
-            btn -> onClose()
-        ).bounds(fieldX + halfBtnW + 8, cardY + 188, halfBtnW, 22).build());
+        refreshSelection();
+        setInitialFocus(nameBox);
     }
 
     @NotNull
     private Component styleLabel()
     {
-        return Component.literal("건축 스타일: " + RtsWorldPipeline.AVAILABLE_STYLES.get(this.styleIndex));
+        return Component.translatable("minecolonies.rts.newgame.style", styles.isEmpty() ? RtsGameSettings.DEFAULT_STYLE_PACK : styles.get(styleIndex));
     }
 
-    private void createAndStartCity()
+    private void refreshSelection()
     {
-        if (this.minecraft == null)
+        final RtsGameMode[] modes = RtsGameMode.values();
+        for (int i = 0; i < modeButtons.size(); i++)
         {
-            return;
+            modeButtons.get(i).setSelected(modes[i] == mode);
         }
+        final RtsGameDifficulty[] difficulties = RtsGameDifficulty.values();
+        for (int i = 0; i < difficultyButtons.size(); i++)
+        {
+            difficultyButtons.get(i).setSelected(difficulties[i] == difficulty);
+        }
+    }
 
-        final String cityName = this.cityNameBox != null ? this.cityNameBox.getValue() : RtsWorldPipeline.DEFAULT_CITY_NAME;
-        final String stylePack = RtsWorldPipeline.AVAILABLE_STYLES.get(this.styleIndex);
-        final String seed = this.seedBox != null ? this.seedBox.getValue() : "";
+    private void start()
+    {
+        final String style = styles.isEmpty() ? RtsGameSettings.DEFAULT_STYLE_PACK : styles.get(styleIndex);
+        final RtsGameSettings settings = new RtsGameSettings(nameText, style, mode, difficulty);
+        try
+        {
+            RtsCitySaves.createAndStart(this.minecraft, settings, seedText.trim());
+        }
+        catch (final Exception e)
+        {
+            Log.getLogger().error("Could not create city world", e);
+            error = Component.translatable("minecolonies.rts.newgame.error");
+        }
+    }
 
-        RtsWorldPipeline.prepareNewCityRequest(cityName, stylePack, seed);
-        this.minecraft.setScreen(new GenericDirtMessageScreen(Component.literal("새 도시 지형을 생성하고 있습니다...")));
-        CreateWorldScreen.openFresh(this.minecraft, this);
+    private int panelLeft()
+    {
+        return (this.width - PANEL_WIDTH) / 2;
+    }
+
+    private int panelTop()
+    {
+        return Math.max(8, (this.height - panelHeight()) / 2);
+    }
+
+    private static int panelHeight()
+    {
+        return 34 + (14 + FIELD_H + 10) + (12 + MODE_CARD_H + 10) + (12 + BUTTON_H + 22) + (12 + BUTTON_H + 16) + BUTTON_H + 2 + PAD;
     }
 
     @Override
     public void onClose()
     {
-        RtsWorldPipeline.clearPendingAutoCreate();
-        if (this.minecraft != null)
-        {
-            this.minecraft.setScreen(this.parent);
-        }
+        this.minecraft.setScreen(parent);
     }
 
     @Override
     public void render(@NotNull final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
     {
         RtsScreenTheme.renderBackdrop(graphics, this.width, this.height);
+        final int x = panelLeft();
+        final int top = panelTop();
+        final int left = x + PAD;
+        final int inner = PANEL_WIDTH - 2 * PAD;
+        RtsScreenTheme.renderCard(graphics, x, top, PANEL_WIDTH, panelHeight(), RtsScreenTheme.ACCENT_GOLD);
+        RtsScreenTheme.drawScaled(graphics, this.font, this.title, left, top + 12, 1.5F, RtsScreenTheme.ACCENT_GOLD);
 
-        final int centerX = this.width / 2;
-        final int cardX = centerX - (CARD_WIDTH / 2);
-        final int cardY = Math.max(20, (this.height - CARD_HEIGHT) / 2);
-        final int fieldX = centerX - (FIELD_WIDTH / 2);
+        label(graphics, "minecolonies.rts.newgame.name", left, rowName);
+        field(graphics, left, rowName + 10, inner);
 
-        RtsScreenTheme.renderCard(graphics, cardX, cardY, CARD_WIDTH, CARD_HEIGHT, RtsScreenTheme.ACCENT_CYAN);
+        label(graphics, "minecolonies.rts.newgame.mode", left, rowMode);
 
-        graphics.drawCenteredString(this.font, "새 도시 건설", centerX, cardY + 16, RtsScreenTheme.ACCENT_GOLD);
-        graphics.drawCenteredString(
-            this.font,
-            "월드 생성 후 지면 첫 클릭 시 시청이 설립됩니다",
-            centerX,
-            cardY + 30,
-            RtsScreenTheme.TEXT_SECONDARY
-        );
+        label(graphics, "minecolonies.rts.newgame.difficulty", left, rowDifficulty);
+        graphics.drawString(this.font, difficulty.description(), left, rowDifficulty + 12 + BUTTON_H + 6, RtsScreenTheme.TEXT_SECONDARY, false);
 
-        graphics.drawString(this.font, "도시 이름", fieldX, cardY + 50, RtsScreenTheme.TEXT_PRIMARY);
-        graphics.drawString(this.font, "기본 건축 양식", fieldX, cardY + 92, RtsScreenTheme.TEXT_PRIMARY);
-        graphics.drawString(this.font, "지형 시드 (선택)", fieldX, cardY + 136, RtsScreenTheme.TEXT_PRIMARY);
+        final int half = (inner - 6) / 2;
+        label(graphics, "minecolonies.rts.newgame.style.label", left, rowStyle);
+        label(graphics, "minecolonies.rts.newgame.seed", left + half + 6, rowStyle);
+        field(graphics, left + half + 6, rowStyle + 12, half);
 
         super.render(graphics, mouseX, mouseY, partialTick);
+
+        if (error != null)
+        {
+            graphics.drawCenteredString(this.font, error, this.width / 2, rowActions + BUTTON_H + 8, RtsScreenTheme.STATUS_ERROR);
+        }
+    }
+
+    private void label(@NotNull final GuiGraphics graphics, @NotNull final String key, final int x, final int y)
+    {
+        graphics.drawString(this.font, Component.translatable(key), x, y, RtsScreenTheme.ACCENT_MUTED, false);
+    }
+
+    private void field(@NotNull final GuiGraphics graphics, final int x, final int y, final int width)
+    {
+        graphics.fill(x, y, x + width, y + FIELD_H + 2, 0xFF0B1220);
+        graphics.renderOutline(x, y, width, FIELD_H + 2, 0x50FFFFFF);
     }
 }
