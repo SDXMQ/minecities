@@ -58,8 +58,12 @@ public class RtsTitleScreen extends Screen
         RtsScreenTheme.renderBackdrop(graphics, this.width, this.height);
 
         final int x = menuX();
+        final int sideRight = x + MENU_WIDTH + 28;
+        graphics.fill(0, 0, sideRight, this.height, 0xA6070D17);
+        graphics.fill(sideRight, 0, sideRight + 1, this.height, 0x60E6B84C);
+
         final int titleY = this.height / 2 - 96;
-        RtsScreenTheme.drawScaled(graphics, this.font, Component.literal("MINECITIES"), x, titleY, 4.0F, RtsScreenTheme.ACCENT_GOLD);
+        RtsScreenTheme.drawScaled(graphics, this.font, Component.literal("MINECITIES"), x, titleY, 3.5F, RtsScreenTheme.ACCENT_GOLD);
         graphics.drawString(this.font, Component.translatable("minecolonies.rts.menu.subtitle"), x + 2, titleY + 40, RtsScreenTheme.TEXT_SECONDARY, true);
         graphics.fill(x, titleY + 54, x + MENU_WIDTH, titleY + 55, 0x80E6B84C);
 

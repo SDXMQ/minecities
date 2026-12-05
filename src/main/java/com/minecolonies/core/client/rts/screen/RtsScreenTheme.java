@@ -55,8 +55,8 @@ public final class RtsScreenTheme
         renderStars(graphics, width, horizonY, now);
 
         final double drift = (now % 240_000L) / 240_000.0D;
-        renderSkyline(graphics, FAR_SKYLINE, width, horizonY, 5, height / 3, 0xFF1C2238, drift, false, now);
-        renderSkyline(graphics, NEAR_SKYLINE, width, horizonY, 7, height / 2, 0xFF0D1220, drift * 2.0D, true, now);
+        renderSkyline(graphics, FAR_SKYLINE, width, horizonY, 5, height * 2 / 7, 0xFF1C2238, drift, false, now);
+        renderSkyline(graphics, NEAR_SKYLINE, width, horizonY, 7, height / 4, 0xFF0D1220, drift * 2.0D, true, now);
         graphics.fill(0, horizonY, width, horizonY + 1, 0x60E6B84C);
     }
 

@@ -192,10 +192,23 @@ public final class RtsCityGame
     }
 
     /**
-     * Searches outward from the spawn for a dry, roughly flat surface; falls back to the spawn column.
+     * Searches outward from the spawn for a dry, roughly flat surface, first in the open, then also under trees;
+     * falls back to the spawn column.
      */
     @NotNull
     static BlockPos findTownHallSite(@NotNull final ServerLevel level, @NotNull final BlockPos spawn)
+    {
+        final BlockPos open = searchSite(level, spawn, true);
+        if (open != null)
+        {
+            return open;
+        }
+        final BlockPos wooded = searchSite(level, spawn, false);
+        return wooded != null ? wooded : surface(level, spawn.getX(), spawn.getZ());
+    }
+
+    @Nullable
+    private static BlockPos searchSite(@NotNull final ServerLevel level, @NotNull final BlockPos spawn, final boolean openOnly)
     {
         for (int radius = 0; radius <= SITE_SEARCH_RADIUS; radius += 2)
         {
@@ -208,14 +221,14 @@ public final class RtsCityGame
                         continue;
                     }
                     final BlockPos candidate = surface(level, spawn.getX() + dx, spawn.getZ() + dz);
-                    if (isGoodSite(level, candidate))
+                    if (isGoodSite(level, candidate, openOnly))
                     {
                         return candidate;
                     }
                 }
             }
         }
-        return surface(level, spawn.getX(), spawn.getZ());
+        return null;
     }
 
     @NotNull
@@ -224,8 +237,12 @@ public final class RtsCityGame
         return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
     }
 
-    private static boolean isGoodSite(@NotNull final ServerLevel level, @NotNull final BlockPos center)
+    private static boolean isGoodSite(@NotNull final ServerLevel level, @NotNull final BlockPos center, final boolean openOnly)
     {
+        if (openOnly && hasCanopy(level, center))
+        {
+            return false;
+        }
         int minY = Integer.MAX_VALUE;
         int maxY = Integer.MIN_VALUE;
         for (int dx = -SITE_HALF_SIZE; dx <= SITE_HALF_SIZE; dx++)
@@ -248,6 +265,27 @@ public final class RtsCityGame
             }
         }
         return true;
+    }
+
+    /**
+     * Whether leaves hang over any column of a wider area around the site, i.e. it lies in a forest.
+     */
+    private static boolean hasCanopy(@NotNull final ServerLevel level, @NotNull final BlockPos center)
+    {
+        final int reach = SITE_HALF_SIZE * 2;
+        for (int dx = -reach; dx <= reach; dx += 2)
+        {
+            for (int dz = -reach; dz <= reach; dz += 2)
+            {
+                final int x = center.getX() + dx;
+                final int z = center.getZ() + dz;
+                if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) > level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void giveStartingKit(@NotNull final ServerPlayer player, @NotNull final RtsGameDifficulty difficulty)
