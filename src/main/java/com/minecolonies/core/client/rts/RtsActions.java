@@ -37,7 +37,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -270,7 +269,7 @@ public final class RtsActions
         int y = Math.max(anchor.getY(), corner.getY()) + 1;
         if (mc.level != null && mc.level.hasChunkAt(new BlockPos(x, y, z)))
         {
-            final int ground = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            final int ground = RtsWorldRenderer.groundHeight(mc.level, x, z);
             if (ground > mc.level.getMinBuildHeight())
             {
                 y = ground;

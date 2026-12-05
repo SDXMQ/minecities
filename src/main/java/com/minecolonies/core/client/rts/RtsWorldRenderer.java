@@ -25,9 +25,12 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -216,10 +219,30 @@ public final class RtsWorldRenderer
         int height = COLUMN_HEIGHTS.getOrDefault(key, NO_HEIGHT);
         if (height == NO_HEIGHT)
         {
-            height = level.hasChunk(x >> 4, z >> 4) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : fallback;
+            height = level.hasChunk(x >> 4, z >> 4) ? groundHeight(level, x, z) : fallback;
             COLUMN_HEIGHTS.put(key, height);
         }
         return height;
+    }
+
+    /**
+     * Height above the top ground block of the column, ignoring leaves: the client-side equivalent of
+     * {@link Heightmap.Types#MOTION_BLOCKING_NO_LEAVES}, which the client does not track (it always answers the world
+     * bottom there).
+     */
+    public static int groundHeight(@NotNull final Level level, final int x, final int z)
+    {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+        while (pos.getY() >= level.getMinBuildHeight())
+        {
+            final BlockState state = level.getBlockState(pos);
+            if (!state.is(BlockTags.LEAVES) && (state.blocksMotion() || !state.getFluidState().isEmpty()))
+            {
+                break;
+            }
+            pos.move(0, -1, 0);
+        }
+        return pos.getY() + 1;
     }
 
     private static int fallbackY(@NotNull final BoundingBox box)

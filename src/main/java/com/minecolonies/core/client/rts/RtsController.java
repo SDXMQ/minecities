@@ -16,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -889,7 +888,7 @@ public final class RtsController
             final int sz = Mth.floor(z) + offset[1];
             if (mc.level.hasChunkAt(new BlockPos(sx, 0, sz)))
             {
-                final int height = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
+                final int height = RtsWorldRenderer.groundHeight(mc.level, sx, sz);
                 if (height > mc.level.getMinBuildHeight())
                 {
                     samples[count++] = height;
