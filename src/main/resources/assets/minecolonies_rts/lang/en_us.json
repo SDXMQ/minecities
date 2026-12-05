@@ -249,7 +249,7 @@
   "minecolonies.rts.tutorial.claim_goal": "Reach the first goal",
   "minecolonies.rts.tutorial.claim_goal.desc": "Draw one more zone to fill the goal at the top right, then press 'Claim reward'.",
   "minecolonies.rts.milestone.first_zones.hint": "Pick a zone type in the tool bar and drag on the ground.",
-  "minecolonies.rts.milestone.builder_ready.hint": "Draw a builder zone; the builder starts with their own hut. Fill material requests from the building window.",
+  "minecolonies.rts.milestone.builder_ready.hint": "Draw a builder zone; the builder starts with their own hut. The city supplies any material its storage lacks.",
   "minecolonies.rts.milestone.first_home.hint": "Draw a residential zone to get a house.",
   "minecolonies.rts.milestone.farm_running.hint": "Draw a farming zone for a farm and its field.",
   "minecolonies.rts.milestone.storage_ready.hint": "Draw a storage zone; the warehouse and couriers gather resources.",

@@ -45,6 +45,7 @@ public final class RtsServerEvents
                 if (relink)
                 {
                     RtsZoneLinker.refresh(level, colony);
+                    RtsBuildingPlacer.retryWaitingConstruction(level, colony);
                 }
             }
             RtsSnapshotService.syncAll(level);

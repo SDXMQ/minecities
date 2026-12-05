@@ -138,6 +138,32 @@ public final class RtsBuildingPlacer
     }
 
     /**
+     * In city games, queues construction for zoned huts that could not start when their zone was drawn, for example
+     * because no citizen was free to become the builder yet.
+     */
+    public static void retryWaitingConstruction(@NotNull final ServerLevel level, @NotNull final IColony colony)
+    {
+        if (!RtsCityGame.isCityGame(level.getServer()))
+        {
+            return;
+        }
+        final ServerPlayer owner = level.getServer().getPlayerList().getPlayer(colony.getPermissions().getOwner());
+        if (owner == null)
+        {
+            return;
+        }
+        for (final RtsZoneData zone : RtsZoneSavedData.get(level).getZonesForColony(colony.getID()))
+        {
+            final BlockPos hutPos = zone.linkedBuildingPos();
+            final IBuilding building = hutPos == null ? null : colony.getServerBuildingManager().getBuilding(hutPos);
+            if (building != null && building.getBuildingLevel() == 0 && !building.isPendingConstruction())
+            {
+                queueConstruction(owner, colony, building, zone.type());
+            }
+        }
+    }
+
+    /**
      * Removes the hut that services a deleted zone, but only while it is still an unbuilt level-0 placeholder.
      * Completed buildings are never destroyed by unzoning. The hut item is refunded to survival players.
      *

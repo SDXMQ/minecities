@@ -22,6 +22,7 @@ import com.minecolonies.core.colony.Colony;
 import com.minecolonies.core.colony.buildings.AbstractBuilding;
 import com.minecolonies.core.colony.requestsystem.management.IStandardRequestManager;
 import com.minecolonies.core.colony.requestsystem.requesters.BuildingBasedRequester;
+import com.minecolonies.core.rts.RtsCityGame;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.MutableComponent;
@@ -106,7 +107,10 @@ public class StandardPlayerRequestResolver implements IPlayerRequestResolver
         final IColony colony = manager.getColony();
         if (colony instanceof Colony)
         {
-            if (MinecoloniesAPIProxy.getInstance().getConfig().getServer().creativeResolve.get() &&
+            // City games have no player to carry materials around: the city supplies what its own stock cannot.
+            final boolean autoSupply = MinecoloniesAPIProxy.getInstance().getConfig().getServer().creativeResolve.get()
+                                         || (colony.getWorld() != null && RtsCityGame.isCityGame(colony.getWorld().getServer()));
+            if (autoSupply &&
                   request.getRequest() instanceof IDeliverable &&
                   request.getRequester() instanceof BuildingBasedRequester &&
                   ((BuildingBasedRequester) request.getRequester()).getBuilding(manager, request.getId()).isPresent() &&
@@ -118,7 +122,7 @@ public class StandardPlayerRequestResolver implements IPlayerRequestResolver
                 final List<ItemStack> resolvablestacks = request.getDisplayStacks();
                 if (!resolvablestacks.isEmpty() && citizenDataOptional.isPresent())
                 {
-                    final ItemStack resolveStack = resolvablestacks.get(0);
+                    final ItemStack resolveStack = resolvablestacks.get(0).copy();
                     resolveStack.setCount(Math.min(((IDeliverable) request.getRequest()).getCount(), resolveStack.getMaxStackSize()));
                     final ItemStack remainingItemStack = InventoryUtils.addItemStackToItemHandlerWithResult(
                       citizenDataOptional.get().getInventory(),

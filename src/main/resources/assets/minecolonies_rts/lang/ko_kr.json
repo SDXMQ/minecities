@@ -249,7 +249,7 @@
   "minecolonies.rts.tutorial.claim_goal": "첫 목표 달성하기",
   "minecolonies.rts.tutorial.claim_goal.desc": "구역을 하나 더 그려 오른쪽 위 목표를 채운 뒤 '보상 받기'를 눌러 보세요.",
   "minecolonies.rts.milestone.first_zones.hint": "도구 막대에서 구역 종류를 고르고 땅을 끌어 그려요.",
-  "minecolonies.rts.milestone.builder_ready.hint": "건설 구역을 그리면 건축가가 자기 오두막부터 지어요. 필요한 자재는 건물 창의 요청에서 채워 주세요.",
+  "minecolonies.rts.milestone.builder_ready.hint": "건설 구역을 그리면 건축가가 자기 오두막부터 지어요. 창고에 없는 자재는 도시가 알아서 공급해요.",
   "minecolonies.rts.milestone.first_home.hint": "주거 구역을 그리면 주택이 지어져요.",
   "minecolonies.rts.milestone.farm_running.hint": "농업 구역을 그리면 농장과 밭이 생겨요.",
   "minecolonies.rts.milestone.storage_ready.hint": "창고 구역을 그리면 창고와 배달부가 자원을 모아요.",
