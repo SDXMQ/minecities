@@ -1,6 +1,6 @@
 package com.minecolonies.core.client.rts.screen;
 
-import com.minecolonies.core.client.rts.RtsCameraController;
+import com.minecolonies.core.client.rts.RtsController;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
@@ -46,7 +46,7 @@ public class RtsPauseScreen extends Screen
             btn -> {
                 if (this.minecraft != null)
                 {
-                    RtsCameraController.focusOnColonyCenter(this.minecraft);
+                    RtsController.focusTownHall(this.minecraft);
                 }
                 onClose();
             }
@@ -82,7 +82,7 @@ public class RtsPauseScreen extends Screen
         if (this.minecraft != null)
         {
             this.minecraft.setScreen(null);
-            if (RtsCameraController.isActive())
+            if (RtsController.isActive())
             {
                 this.minecraft.mouseHandler.releaseMouse();
             }
@@ -96,7 +96,7 @@ public class RtsPauseScreen extends Screen
             return;
         }
 
-        RtsCameraController.resetWorldSessionState();
+        RtsController.reset();
         RtsWorldPipeline.clearPendingAutoCreate();
 
         final boolean local = this.minecraft.isLocalServer();
