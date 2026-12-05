@@ -1,73 +1,66 @@
 package com.minecolonies.core.client.rts.screen;
 
 import com.minecolonies.core.client.rts.RtsController;
+import com.minecolonies.core.client.rts.RtsGameClient;
+import com.minecolonies.core.rts.RtsGameSettings;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
-import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Custom RTS pause menu replacing vanilla PauseScreen.
+ * Pause menu of a city game, replacing vanilla's.
  */
 public class RtsPauseScreen extends Screen
 {
-    private static final int CARD_WIDTH = 280;
-    private static final int CARD_HEIGHT = 188;
-    private static final int BUTTON_WIDTH = 220;
+    private static final int CARD_WIDTH    = 260;
+    private static final int BUTTON_WIDTH  = 220;
     private static final int BUTTON_HEIGHT = 22;
-    private static final int BUTTON_GAP = 6;
+    private static final int BUTTON_GAP    = 6;
+    private static final int BUTTON_COUNT  = 5;
 
     public RtsPauseScreen()
     {
-        super(Component.literal("도시 일시 정지"));
+        super(Component.translatable("minecolonies.rts.pause.title"));
     }
 
     @Override
     protected void init()
     {
-        super.init();
+        final int x = (this.width - BUTTON_WIDTH) / 2;
+        int y = cardTop() + 46;
 
-        final int centerX = this.width / 2;
-        final int cardY = Math.max(24, (this.height - CARD_HEIGHT) / 2);
-        final int btnX = centerX - (BUTTON_WIDTH / 2);
-        int btnY = cardY + 56;
-
-        this.addRenderableWidget(Button.builder(
-            Component.literal("도시로 돌아가기 (Resume)"),
-            btn -> onClose()
-        ).bounds(btnX, btnY, BUTTON_WIDTH, BUTTON_HEIGHT).build());
-        btnY += BUTTON_HEIGHT + BUTTON_GAP;
-
-        this.addRenderableWidget(Button.builder(
-            Component.literal("시청 / 중심지로 카메라 이동"),
-            btn -> {
-                if (this.minecraft != null)
-                {
-                    RtsController.focusTownHall(this.minecraft);
-                }
-                onClose();
+        addRenderableWidget(new RtsButton(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("minecolonies.rts.pause.resume"), RtsButton.Style.PRIMARY, b -> onClose()));
+        y += BUTTON_HEIGHT + BUTTON_GAP;
+        addRenderableWidget(new RtsButton(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("minecolonies.rts.pause.town_hall"), RtsButton.Style.SECONDARY, b -> {
+            RtsController.focusTownHall(this.minecraft);
+            onClose();
+        }));
+        y += BUTTON_HEIGHT + BUTTON_GAP;
+        addRenderableWidget(new RtsButton(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("minecolonies.rts.pause.controls"), RtsButton.Style.SECONDARY, b -> {
+            onClose();
+            if (!RtsController.isHelpVisible())
+            {
+                RtsController.toggleHelp();
             }
-        ).bounds(btnX, btnY, BUTTON_WIDTH, BUTTON_HEIGHT).build());
-        btnY += BUTTON_HEIGHT + BUTTON_GAP;
+        }));
+        y += BUTTON_HEIGHT + BUTTON_GAP;
+        addRenderableWidget(new RtsButton(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("minecolonies.rts.menu.settings"), RtsButton.Style.SECONDARY,
+          b -> this.minecraft.setScreen(new RtsSettingsScreen(this))));
+        y += BUTTON_HEIGHT + BUTTON_GAP * 3;
+        addRenderableWidget(new RtsButton(x, y, BUTTON_WIDTH, BUTTON_HEIGHT, Component.translatable("minecolonies.rts.pause.save_quit"), RtsButton.Style.DANGER,
+          b -> saveAndQuit()));
+    }
 
-        this.addRenderableWidget(Button.builder(
-            Component.literal("환경 설정 (Options)"),
-            btn -> {
-                if (this.minecraft != null)
-                {
-                    this.minecraft.setScreen(new OptionsScreen(this, this.minecraft.options));
-                }
-            }
-        ).bounds(btnX, btnY, BUTTON_WIDTH, BUTTON_HEIGHT).build());
-        btnY += BUTTON_HEIGHT + BUTTON_GAP;
+    private int cardTop()
+    {
+        return Math.max(16, (this.height - cardHeight()) / 2);
+    }
 
-        this.addRenderableWidget(Button.builder(
-            Component.literal("도시 저장 후 타이틀로"),
-            btn -> saveAndExitToTitle()
-        ).bounds(btnX, btnY, BUTTON_WIDTH, BUTTON_HEIGHT).build());
+    private static int cardHeight()
+    {
+        return 46 + BUTTON_COUNT * (BUTTON_HEIGHT + BUTTON_GAP) + BUTTON_GAP * 2 + 14;
     }
 
     @Override
@@ -79,26 +72,15 @@ public class RtsPauseScreen extends Screen
     @Override
     public void onClose()
     {
-        if (this.minecraft != null)
+        this.minecraft.setScreen(null);
+        if (RtsController.isActive())
         {
-            this.minecraft.setScreen(null);
-            if (RtsController.isActive())
-            {
-                this.minecraft.mouseHandler.releaseMouse();
-            }
+            this.minecraft.mouseHandler.releaseMouse();
         }
     }
 
-    private void saveAndExitToTitle()
+    private void saveAndQuit()
     {
-        if (this.minecraft == null)
-        {
-            return;
-        }
-
-        RtsController.reset();
-        RtsWorldPipeline.clearPendingAutoCreate();
-
         final boolean local = this.minecraft.isLocalServer();
         if (this.minecraft.level != null)
         {
@@ -106,7 +88,7 @@ public class RtsPauseScreen extends Screen
         }
         if (local)
         {
-            this.minecraft.clearLevel(new GenericDirtMessageScreen(Component.translatable("menu.savingLevel")));
+            this.minecraft.clearLevel(new GenericDirtMessageScreen(Component.translatable("minecolonies.rts.loading.saving")));
         }
         else
         {
@@ -119,22 +101,17 @@ public class RtsPauseScreen extends Screen
     public void render(@NotNull final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
     {
         RtsScreenTheme.renderOverlayScrim(graphics, this.width, this.height);
+        final int cardX = (this.width - CARD_WIDTH) / 2;
+        final int cardY = cardTop();
+        RtsScreenTheme.renderCard(graphics, cardX, cardY, CARD_WIDTH, cardHeight(), RtsScreenTheme.ACCENT_GOLD);
+        RtsScreenTheme.drawScaledCentered(graphics, this.font, this.title, this.width / 2, cardY + 10, 1.5F, RtsScreenTheme.ACCENT_GOLD);
 
-        final int centerX = this.width / 2;
-        final int cardX = centerX - (CARD_WIDTH / 2);
-        final int cardY = Math.max(24, (this.height - CARD_HEIGHT) / 2);
-
-        RtsScreenTheme.renderCard(graphics, cardX, cardY, CARD_WIDTH, CARD_HEIGHT, RtsScreenTheme.ACCENT_GOLD);
-
-        graphics.drawCenteredString(this.font, "도시 운영 일시 정지", centerX, cardY + 18, RtsScreenTheme.ACCENT_GOLD);
-        graphics.drawCenteredString(
-            this.font,
-            "도시 이름: " + RtsWorldPipeline.getActiveCityName(),
-            centerX,
-            cardY + 34,
-            RtsScreenTheme.TEXT_SECONDARY
-        );
-
+        final RtsGameSettings settings = RtsGameClient.settings();
+        if (settings != null)
+        {
+            final Component info = Component.translatable("minecolonies.rts.pause.info", settings.cityName(), settings.mode().displayName(), settings.difficulty().displayName());
+            graphics.drawCenteredString(this.font, info, this.width / 2, cardY + 28, RtsScreenTheme.TEXT_SECONDARY);
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 }

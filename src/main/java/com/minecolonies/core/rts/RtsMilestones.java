@@ -203,8 +203,13 @@ public final class RtsMilestones
         RtsColonyProgressSavedData.get(level).setClaimedMilestones(colony.getID(), progress.index() + 1);
         if (MineColonies.getConfig().getServer().rtsMilestoneRewards.get())
         {
+            final RtsGameSettings game = RtsCityGame.settings(level.getServer());
             for (final ItemStack reward : milestone.rewards())
             {
+                if (game != null)
+                {
+                    reward.setCount(Math.min(reward.getMaxStackSize(), game.difficulty().scale(reward.getCount())));
+                }
                 if (!player.getInventory().add(reward))
                 {
                     player.drop(reward, false);

@@ -51,6 +51,19 @@ public final class RtsClientEvents
       .map(VanillaGuiOverlay::id)
       .collect(Collectors.toUnmodifiableSet());
 
+    /**
+     * Further vanilla HUD parts hidden in city games, where the avatar never matters.
+     */
+    private static final Set<ResourceLocation> CITY_HIDDEN_OVERLAYS = Stream.of(
+        VanillaGuiOverlay.POTION_ICONS,
+        VanillaGuiOverlay.VIGNETTE,
+        VanillaGuiOverlay.HELMET,
+        VanillaGuiOverlay.FROSTBITE,
+        VanillaGuiOverlay.PORTAL,
+        VanillaGuiOverlay.SPYGLASS)
+      .map(VanillaGuiOverlay::id)
+      .collect(Collectors.toUnmodifiableSet());
+
     private RtsClientEvents()
     {
     }
@@ -142,7 +155,7 @@ public final class RtsClientEvents
     public static void onRenderOverlay(@NotNull final RenderGuiOverlayEvent.Pre event)
     {
         final NamedGuiOverlay overlay = event.getOverlay();
-        if (RtsController.isActive() && HIDDEN_OVERLAYS.contains(overlay.id()))
+        if (RtsController.isActive() && (HIDDEN_OVERLAYS.contains(overlay.id()) || RtsGameClient.isCityGame() && CITY_HIDDEN_OVERLAYS.contains(overlay.id())))
         {
             event.setCanceled(true);
         }
@@ -182,5 +195,6 @@ public final class RtsClientEvents
     public static void onLoggingOut(@NotNull final ClientPlayerNetworkEvent.LoggingOut event)
     {
         RtsController.reset();
+        RtsGameClient.reset();
     }
 }

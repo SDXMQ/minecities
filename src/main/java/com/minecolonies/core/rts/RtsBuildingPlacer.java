@@ -172,7 +172,7 @@ public final class RtsBuildingPlacer
 
     public static boolean requiresItems(@NotNull final ServerPlayer player)
     {
-        return !player.isCreative() && MineColonies.getConfig().getServer().rtsRequireHutItems.get();
+        return !player.isCreative() && MineColonies.getConfig().getServer().rtsRequireHutItems.get() && !RtsCityGame.isCityGame(player.server);
     }
 
     @Nullable

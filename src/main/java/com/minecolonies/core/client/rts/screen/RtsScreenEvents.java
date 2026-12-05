@@ -1,12 +1,14 @@
 package com.minecolonies.core.client.rts.screen;
 
 import com.minecolonies.api.util.constant.Constants;
+import com.minecolonies.core.client.rts.RtsGameClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
 import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -38,6 +40,10 @@ public final class RtsScreenEvents
         {
             disableVanillaTutorial(Minecraft.getInstance());
             event.setNewScreen(new RtsTitleScreen());
+        }
+        else if (event.getNewScreen() instanceof PauseScreen && RtsGameClient.isCityGame())
+        {
+            event.setNewScreen(new RtsPauseScreen());
         }
     }
 

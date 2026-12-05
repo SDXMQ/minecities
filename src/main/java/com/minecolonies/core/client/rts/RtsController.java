@@ -72,6 +72,10 @@ public final class RtsController
     private static final Set<Integer> SELECTED_CITIZENS = new LinkedHashSet<>();
 
     private static boolean active;
+    /**
+     * City games never leave the strategy view.
+     */
+    private static boolean locked;
     private static int     idleCursor = -1;
     private static boolean helpVisible;
     private static long    lastFrameNanos;
@@ -193,11 +197,28 @@ public final class RtsController
 
     public static void toggle(@NotNull final Minecraft mc)
     {
+        if (locked)
+        {
+            mc.gui.setOverlayMessage(Component.translatable("minecolonies.rts.mode.locked"), false);
+            return;
+        }
         if (active)
         {
             deactivate(mc);
         }
         else
+        {
+            activate(mc);
+        }
+    }
+
+    /**
+     * Enters the strategy view for good: the toggle key no longer leaves it until the world is left.
+     */
+    public static void lockActive(@NotNull final Minecraft mc)
+    {
+        locked = true;
+        if (!active)
         {
             activate(mc);
         }
@@ -250,6 +271,7 @@ public final class RtsController
     public static void reset()
     {
         active = false;
+        locked = false;
         helpVisible = false;
         resetInteraction();
         SELECTED_CITIZENS.clear();
@@ -319,6 +341,10 @@ public final class RtsController
         while (RtsKeyMappings.TOGGLE_RTS_CAMERA.get().consumeClick())
         {
             toggle(mc);
+        }
+        if (locked && !active)
+        {
+            activate(mc);
         }
         if (!active)
         {

@@ -216,5 +216,12 @@
   "minecolonies.rts.load.delete.confirm": "정말 삭제?",
   "minecolonies.rts.load.row": "%s · %s · 마지막 플레이 %s",
   "minecolonies.rts.load.loading": "도시 목록을 읽는 중",
-  "minecolonies.rts.load.empty": "아직 건설한 도시가 없어요. 새 게임을 시작해 보세요!"
+  "minecolonies.rts.load.empty": "아직 건설한 도시가 없어요. 새 게임을 시작해 보세요!",
+  "minecolonies.rts.mode.locked": "도시 게임에서는 전략 시점으로만 플레이해요",
+  "minecolonies.rts.pause.title": "일시 정지",
+  "minecolonies.rts.pause.info": "%s · %s · %s",
+  "minecolonies.rts.pause.resume": "계속하기",
+  "minecolonies.rts.pause.town_hall": "시청으로 카메라 이동",
+  "minecolonies.rts.pause.controls": "조작법 보기",
+  "minecolonies.rts.pause.save_quit": "저장하고 메인 메뉴로"
 }

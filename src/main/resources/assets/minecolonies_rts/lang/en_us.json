@@ -216,5 +216,12 @@
   "minecolonies.rts.load.delete.confirm": "Really?",
   "minecolonies.rts.load.row": "%s · %s · last played %s",
   "minecolonies.rts.load.loading": "Reading your cities",
-  "minecolonies.rts.load.empty": "No cities yet. Start a new game!"
+  "minecolonies.rts.load.empty": "No cities yet. Start a new game!",
+  "minecolonies.rts.mode.locked": "City games are played from the strategy view only",
+  "minecolonies.rts.pause.title": "Paused",
+  "minecolonies.rts.pause.info": "%s · %s · %s",
+  "minecolonies.rts.pause.resume": "Resume",
+  "minecolonies.rts.pause.town_hall": "Go to Town Hall",
+  "minecolonies.rts.pause.controls": "Show Controls",
+  "minecolonies.rts.pause.save_quit": "Save and Quit to Menu"
 }
