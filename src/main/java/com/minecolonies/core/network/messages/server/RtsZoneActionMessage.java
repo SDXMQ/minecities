@@ -2,7 +2,7 @@ package com.minecolonies.core.network.messages.server;
 
 import com.minecolonies.api.configuration.RtsZonePlacementMode;
 import com.minecolonies.api.network.IMessage;
-import com.minecolonies.core.rts.RtsResourceAggregator;
+import com.minecolonies.core.rts.RtsZoneService;
 import com.minecolonies.core.rts.RtsZoneType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -13,57 +13,102 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Client-to-Server packet for creating or deleting an RTS zone (supports Mode A auto-place and Mode B preview).
+ * Client to server: create zones, remove zones in an area, or undo the last created zone.
  */
 public class RtsZoneActionMessage implements IMessage
 {
-    private BlockPos startPos;
-    private BlockPos endPos;
-    private RtsZoneType zoneType;
-    private boolean deleteMode;
-    private RtsZonePlacementMode placementMode;
+    public enum Action
+    {
+        CREATE,
+        REMOVE_AREA,
+        UNDO
+    }
+
+    private Action               action        = Action.UNDO;
+    private BlockPos             anchor        = BlockPos.ZERO;
+    private BlockPos             corner        = BlockPos.ZERO;
+    private RtsZoneType          zoneType      = RtsZoneType.RESIDENTIAL;
+    private RtsZonePlacementMode placementMode = RtsZonePlacementMode.MODE_A_AUTO_PLACE;
 
     public RtsZoneActionMessage()
     {
-        this.startPos = BlockPos.ZERO;
-        this.endPos = BlockPos.ZERO;
-        this.zoneType = RtsZoneType.RESIDENTIAL;
-        this.deleteMode = false;
-        this.placementMode = RtsZonePlacementMode.MODE_A_AUTO_PLACE;
     }
 
-    public RtsZoneActionMessage(
-        @NotNull final BlockPos startPos,
-        @NotNull final BlockPos endPos,
-        @NotNull final RtsZoneType zoneType,
-        final boolean deleteMode,
-        @NotNull final RtsZonePlacementMode placementMode)
+    private RtsZoneActionMessage(
+      @NotNull final Action action,
+      @NotNull final BlockPos anchor,
+      @NotNull final BlockPos corner,
+      @NotNull final RtsZoneType zoneType,
+      @NotNull final RtsZonePlacementMode placementMode)
     {
-        this.startPos = startPos;
-        this.endPos = endPos;
+        this.action = action;
+        this.anchor = anchor;
+        this.corner = corner;
         this.zoneType = zoneType;
-        this.deleteMode = deleteMode;
         this.placementMode = placementMode;
+    }
+
+    @NotNull
+    public static RtsZoneActionMessage create(@NotNull final BlockPos anchor, @NotNull final BlockPos corner, @NotNull final RtsZoneType type, @NotNull final RtsZonePlacementMode mode)
+    {
+        return new RtsZoneActionMessage(Action.CREATE, anchor, corner, type, mode);
+    }
+
+    @NotNull
+    public static RtsZoneActionMessage removeArea(@NotNull final BlockPos anchor, @NotNull final BlockPos corner)
+    {
+        return new RtsZoneActionMessage(Action.REMOVE_AREA, anchor, corner, RtsZoneType.RESIDENTIAL, RtsZonePlacementMode.MODE_A_AUTO_PLACE);
+    }
+
+    @NotNull
+    public static RtsZoneActionMessage undo()
+    {
+        return new RtsZoneActionMessage();
+    }
+
+    public Action getAction()
+    {
+        return action;
+    }
+
+    public BlockPos getAnchor()
+    {
+        return anchor;
+    }
+
+    public BlockPos getCorner()
+    {
+        return corner;
+    }
+
+    public RtsZoneType getZoneType()
+    {
+        return zoneType;
+    }
+
+    public RtsZonePlacementMode getPlacementMode()
+    {
+        return placementMode;
     }
 
     @Override
     public void toBytes(@NotNull final FriendlyByteBuf buf)
     {
-        buf.writeBlockPos(startPos);
-        buf.writeBlockPos(endPos);
-        buf.writeEnum(zoneType);
-        buf.writeBoolean(deleteMode);
+        buf.writeEnum(action);
+        buf.writeBlockPos(anchor);
+        buf.writeBlockPos(corner);
+        buf.writeVarInt(zoneType.id());
         buf.writeEnum(placementMode);
     }
 
     @Override
     public void fromBytes(@NotNull final FriendlyByteBuf buf)
     {
-        this.startPos = buf.readBlockPos();
-        this.endPos = buf.readBlockPos();
-        this.zoneType = buf.readEnum(RtsZoneType.class);
-        this.deleteMode = buf.readBoolean();
-        this.placementMode = buf.readEnum(RtsZonePlacementMode.class);
+        action = buf.readEnum(Action.class);
+        anchor = buf.readBlockPos();
+        corner = buf.readBlockPos();
+        zoneType = RtsZoneType.byId(buf.readVarInt());
+        placementMode = buf.readEnum(RtsZonePlacementMode.class);
     }
 
     @Nullable
@@ -77,9 +122,15 @@ public class RtsZoneActionMessage implements IMessage
     public void onExecute(final NetworkEvent.Context ctxIn, final boolean isLogicalServer)
     {
         final ServerPlayer player = ctxIn.getSender();
-        if (isLogicalServer && player != null)
+        if (player == null)
         {
-            RtsResourceAggregator.handleZoneActionOnServer(player, startPos, endPos, zoneType, deleteMode, placementMode);
+            return;
+        }
+        switch (action)
+        {
+            case CREATE -> RtsZoneService.createZone(player, anchor, corner, zoneType, placementMode);
+            case REMOVE_AREA -> RtsZoneService.removeZonesInArea(player, anchor, corner);
+            case UNDO -> RtsZoneService.undoLastZone(player);
         }
     }
 }

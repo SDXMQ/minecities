@@ -112,8 +112,15 @@ public class ServerConfiguration extends AbstractConfiguration
      *  --------------------------------------------------------------------------------- */
 
     public final ForgeConfigSpec.BooleanValue creativeResolve;
-    public final ForgeConfigSpec.EnumValue<RtsZonePlacementMode> rtsZonePlacementMode;
+
+    /*  ------------------------------------------------------------------------------ *
+     *  ------------------- ######## RTS Mode Settings ######## ------------------- *
+     *  ------------------------------------------------------------------------------ */
+
     public final ForgeConfigSpec.BooleanValue rtsRoadSpeedBoost;
+    public final ForgeConfigSpec.BooleanValue rtsRequireHutItems;
+    public final ForgeConfigSpec.IntValue     rtsMaxZonesPerColony;
+    public final ForgeConfigSpec.BooleanValue rtsMilestoneRewards;
 
     /**
      * Builds server configuration.
@@ -142,8 +149,6 @@ public class ServerConfiguration extends AbstractConfiguration
         maxTreeSize = defineInteger(builder, "maxtreesize", 400, 1, 1000);
         noSupplyPlacementRestrictions = defineBoolean(builder, "nosupplyplacementrestrictions", false);
         skyRaiders = defineBoolean(builder, "skyraiders", false);
-        rtsZonePlacementMode = defineEnum(builder, "rtszoneplacementmode", RtsZonePlacementMode.MODE_A_AUTO_PLACE);
-        rtsRoadSpeedBoost = defineBoolean(builder, "rtsroadspeedboost", true);
 
         swapToCategory(builder, "research");
         researchCreativeCompletion = defineBoolean(builder, "researchcreativecompletion", true);
@@ -205,6 +210,13 @@ public class ServerConfiguration extends AbstractConfiguration
         swapToCategory(builder, "requestSystem");
 
         creativeResolve = defineBoolean(builder, "creativeresolve", false);
+
+        swapToCategory(builder, "rts");
+
+        rtsRoadSpeedBoost = defineBoolean(builder, "rtsroadspeedboost", true);
+        rtsRequireHutItems = defineBoolean(builder, "rtsrequirehutitems", true);
+        rtsMaxZonesPerColony = defineInteger(builder, "rtsmaxzonespercolony", 64, 1, 512);
+        rtsMilestoneRewards = defineBoolean(builder, "rtsmilestonerewards", true);
 
         finishCategory(builder);
     }
