@@ -171,5 +171,21 @@
   "minecolonies.rts.idle.none": "Everyone has a job",
   "minecolonies.rts.idle.found": "%s has no job (%s/%s)",
   "minecolonies.rts.hud.citizens.click": "Click or %s: find a citizen without a job",
-  "minecolonies.rts.help.idle": "%s: find citizens without a job"
+  "minecolonies.rts.help.idle": "%s: find citizens without a job",
+  "minecolonies.rts.menu.title": "MineCities",
+  "minecolonies.rts.menu.subtitle": "Plan the city, lead its citizens, make it thrive",
+  "minecolonies.rts.menu.new_game": "New Game",
+  "minecolonies.rts.menu.load_game": "Load City",
+  "minecolonies.rts.menu.settings": "Settings",
+  "minecolonies.rts.menu.quit": "Quit Game",
+  "minecolonies.rts.menu.footer": "MineCities · City management simulation",
+  "minecolonies.rts.settings.title": "Settings",
+  "minecolonies.rts.settings.controls": "Controls",
+  "minecolonies.rts.settings.language": "Language",
+  "minecolonies.rts.settings.advanced": "Advanced Settings",
+  "minecolonies.rts.common.done": "Done",
+  "minecolonies.rts.common.back": "Back",
+  "minecolonies.rts.loading.preparing": "Preparing your city",
+  "minecolonies.rts.loading.saving": "Saving your city",
+  "minecolonies.rts.loading.tip": "Tip: draw zones and your builders put up the right buildings"
 }

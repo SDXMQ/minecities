@@ -171,5 +171,21 @@
   "minecolonies.rts.idle.none": "모든 시민이 일하고 있습니다",
   "minecolonies.rts.idle.found": "%s — 직업 없음 (%s/%s)",
   "minecolonies.rts.hud.citizens.click": "클릭 또는 %s: 직업 없는 시민 찾기",
-  "minecolonies.rts.help.idle": "%s: 직업 없는 시민 찾기"
+  "minecolonies.rts.help.idle": "%s: 직업 없는 시민 찾기",
+  "minecolonies.rts.menu.title": "MineCities",
+  "minecolonies.rts.menu.subtitle": "도시를 설계하고, 시민을 이끌고, 번영을 일구세요",
+  "minecolonies.rts.menu.new_game": "새 게임",
+  "minecolonies.rts.menu.load_game": "도시 불러오기",
+  "minecolonies.rts.menu.settings": "설정",
+  "minecolonies.rts.menu.quit": "게임 종료",
+  "minecolonies.rts.menu.footer": "MineCities · 도시 경영 시뮬레이션",
+  "minecolonies.rts.settings.title": "설정",
+  "minecolonies.rts.settings.controls": "조작 키",
+  "minecolonies.rts.settings.language": "언어",
+  "minecolonies.rts.settings.advanced": "고급 설정",
+  "minecolonies.rts.common.done": "완료",
+  "minecolonies.rts.common.back": "뒤로",
+  "minecolonies.rts.loading.preparing": "도시를 준비하는 중",
+  "minecolonies.rts.loading.saving": "도시를 저장하는 중",
+  "minecolonies.rts.loading.tip": "팁: 구역을 그리면 건설가가 알맞은 건물을 지어요"
 }
