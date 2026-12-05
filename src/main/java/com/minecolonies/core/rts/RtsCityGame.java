@@ -19,6 +19,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -50,6 +52,12 @@ public final class RtsCityGame
      * Largest height difference allowed within the town hall area.
      */
     private static final int SITE_MAX_SLOPE = 2;
+
+    /**
+     * Half size and height of the area cleared of trees around the town hall.
+     */
+    private static final int CLEARING_RADIUS = 14;
+    private static final int CLEARING_HEIGHT = 40;
 
     /**
      * Starting materials at normal difficulty, scaled by the difficulty's multiplier.
@@ -169,6 +177,7 @@ public final class RtsCityGame
         }
 
         final BlockPos site = findTownHallSite(level, level.getSharedSpawnPos());
+        clearTrees(level, site);
         final BlockState hallState = ModBlocks.blockHutTownHall.defaultBlockState();
         level.setBlockAndUpdate(site, hallState);
         if (!(level.getBlockEntity(site) instanceof TileEntityColonyBuilding hut))
@@ -252,7 +261,7 @@ public final class RtsCityGame
                 final BlockPos top = surface(level, center.getX() + dx, center.getZ() + dz);
                 final BlockState ground = level.getBlockState(top.below());
                 if (!ground.getFluidState().isEmpty() || !level.getBlockState(top).getFluidState().isEmpty()
-                      || ground.is(BlockTags.LEAVES) || ground.is(BlockTags.LOGS) || !ground.isSolid())
+                      || ground.is(BlockTags.LEAVES) || ground.is(BlockTags.LOGS) || ground.is(BlockTags.ICE) || !ground.isSolid())
                 {
                     return false;
                 }
@@ -265,6 +274,29 @@ public final class RtsCityGame
             }
         }
         return true;
+    }
+
+    /**
+     * Fells the trees around the town hall so the camera has a clear view and builders have room.
+     */
+    private static void clearTrees(@NotNull final ServerLevel level, @NotNull final BlockPos site)
+    {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dx = -CLEARING_RADIUS; dx <= CLEARING_RADIUS; dx++)
+        {
+            for (int dz = -CLEARING_RADIUS; dz <= CLEARING_RADIUS; dz++)
+            {
+                for (int dy = 0; dy <= CLEARING_HEIGHT; dy++)
+                {
+                    pos.set(site.getX() + dx, site.getY() + dy, site.getZ() + dz);
+                    final BlockState state = level.getBlockState(pos);
+                    if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(Blocks.VINE) || state.is(Blocks.BAMBOO) || state.is(Blocks.COCOA))
+                    {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    }
+                }
+            }
+        }
     }
 
     /**
